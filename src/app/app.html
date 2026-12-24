@@ -15,6 +15,7 @@
   @switch (tab()) {
     @case ('loans') { <app-loans /> }
     @case ('plan') { <app-plan /> }
+    @case ('progress') { <app-progress /> }
     @case ('backup') {
       <section class="card">
         <h2>Backup</h2>
@@ -37,6 +38,9 @@
   </button>
   <button [class.on]="tab() === 'plan'" (click)="tab.set('plan')">
     <svg viewBox="0 0 24 24"><path d="M3 20l6-7 4 4 8-10" /></svg>Plan
+  </button>
+  <button [class.on]="tab() === 'progress'" (click)="tab.set('progress')">
+    <svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-4M13 16V8M18 16v-6" /></svg>Progress
   </button>
   <button [class.on]="tab() === 'backup'" (click)="tab.set('backup')">
     <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v3h16v-3" /></svg>Backup

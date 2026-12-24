@@ -1,11 +1,12 @@
 import { Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from './store';
+import { LumpSum } from './lump-sum';
 import { PlanResult, SimLoan, durationLabel, inr, monthLabel, simulate } from './finance';
 
 @Component({
   selector: 'app-plan',
-  imports: [FormsModule],
+  imports: [FormsModule, LumpSum],
   template: `
     @if (!store.activeLoans().length) {
       <div class="card empty"><p>Add a loan with a balance to build your payoff plan.</p></div>
@@ -42,6 +43,8 @@ import { PlanResult, SimLoan, durationLabel, inr, monthLabel, simulate } from '.
           <p class="good">{{ durationLabel(monthsSaved()) }} sooner and {{ inr(interestSaved()) }} less interest than paying only EMIs</p>
         }
       </section>
+
+      <app-lump-sum />
 
       <section class="card">
         <h2>Balance over time</h2>

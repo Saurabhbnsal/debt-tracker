@@ -4,6 +4,8 @@ import { Store } from './store';
 import { Loan, Payment } from './models';
 import { durationLabel, inr, monthLabel, monthlyRate, monthsToClose, simulate, sum } from './finance';
 import { LoanForm } from './loan-form';
+import { DueCard } from './due-card';
+import { isoDate } from './dates';
 
 interface LoanView {
   loan: Loan;
@@ -16,11 +18,14 @@ interface LoanView {
 
 @Component({
   selector: 'app-loans',
-  imports: [FormsModule, LoanForm],
+  imports: [FormsModule, LoanForm, DueCard],
   template: `
     @if (editing() !== undefined) {
       <app-loan-form [loan]="editing()!" (saved)="save($event)" (cancel)="editing.set(undefined)" />
     } @else {
+      @if (store.loans().length) {
+        <app-due-card (edit)="editing.set($event)" />
+      }
       <div class="toolbar">
         <h2>Your loans</h2>
         <button class="primary" (click)="editing.set(null)">+ Add loan</button>
@@ -149,7 +154,7 @@ export class Loans {
       return;
     }
     const loan = this.store.loans().find((l) => l.id === id);
-    this.payDate = new Date().toISOString().slice(0, 10);
+    this.payDate = isoDate();
     this.payAmount = loan ? Math.round(Math.min(loan.emi, loan.outstanding * (1 + monthlyRate(loan.annualRate)))) : null;
     this.payKind = 'emi';
     this.payingId.set(id);

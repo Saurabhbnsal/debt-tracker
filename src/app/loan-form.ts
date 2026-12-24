@@ -38,6 +38,10 @@ import { newId } from './store';
           <input name="outstanding" type="number" inputmode="decimal" min="0" [(ngModel)]="m.outstanding" required />
           <button type="button" class="link" (click)="fillOutstanding()">Estimate from start month &amp; EMI</button>
         </label>
+        <label>EMI due day (optional)
+          <input name="dueDay" type="number" inputmode="numeric" min="1" max="31" step="1" [(ngModel)]="m.dueDay" placeholder="e.g. 5" />
+          <small>Day of the month, 1 to 31. Shows what's due and overdue.</small>
+        </label>
         <label class="wide">Notes
           <input name="notes" [(ngModel)]="m.notes" placeholder="Optional" />
         </label>
@@ -105,6 +109,7 @@ export class LoanForm implements OnInit {
   }
 
   submit() {
-    this.saved.emit({ ...this.m, name: this.m.name.trim() });
+    const day = Math.round(Number(this.m.dueDay));
+    this.saved.emit({ ...this.m, name: this.m.name.trim(), dueDay: day >= 1 && day <= 31 ? day : null });
   }
 }

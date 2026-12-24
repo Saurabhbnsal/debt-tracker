@@ -2,13 +2,14 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Store } from './store';
 import { Loans } from './loans';
 import { Plan } from './plan';
+import { Progress } from './progress';
 import { durationLabel, inr, monthLabel, simulate } from './finance';
 
-type Tab = 'loans' | 'plan' | 'backup';
+type Tab = 'loans' | 'plan' | 'progress' | 'backup';
 
 @Component({
   selector: 'app-root',
-  imports: [Loans, Plan],
+  imports: [Loans, Plan, Progress],
   templateUrl: './app.html',
 })
 export class App {

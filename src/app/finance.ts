@@ -119,6 +119,51 @@ export function simulate(loans: SimLoan[], budget: number | null, strategy: Stra
   return { months: done ? month : null, totalInterest, totalPaid, closeMonth, balances };
 }
 
+export interface LumpSumOption {
+  id: string;
+  /** Part of the lump sum that goes to this loan */
+  used: number;
+  /** Left over after closing this loan; goes to the next smallest loans */
+  spill: number;
+  closesLoan: boolean;
+  months: number | null;
+  /** Null when the loans never clear without the lump sum */
+  monthsSaved: number | null;
+  interestSaved: number | null;
+}
+
+/** Compare putting a one-off amount into each loan today, keeping the monthly budget the same. */
+export function compareLumpSum(loans: SimLoan[], budget: number, amount: number): LumpSumOption[] {
+  const before = simulate(loans, budget, 'snowball');
+  return loans
+    .map((target) => {
+      const used = Math.min(amount, target.balance);
+      let left = amount - used;
+      const after = loans.map((l) => (l.id === target.id ? { ...l, balance: l.balance - used } : { ...l }));
+      for (const l of [...after].sort((a, b) => a.balance - b.balance)) {
+        const pay = Math.min(left, l.balance);
+        l.balance -= pay;
+        left -= pay;
+      }
+      const r = simulate(after, budget, 'snowball');
+      const known = before.months !== null && r.months !== null;
+      return {
+        id: target.id,
+        used,
+        spill: amount - used - left,
+        closesLoan: target.balance - used <= EPS,
+        months: r.months,
+        monthsSaved: known ? before.months! - r.months! : null,
+        interestSaved: known ? before.totalInterest - r.totalInterest : null,
+      };
+    })
+    .sort(
+      (a, b) =>
+        (b.interestSaved ?? -Infinity) - (a.interestSaved ?? -Infinity) ||
+        (a.months ?? Infinity) - (b.months ?? Infinity),
+    );
+}
+
 export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 /** Calendar label for N months from now, e.g. "Mar 2029". */

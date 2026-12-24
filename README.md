@@ -2,6 +2,10 @@
 
 Personal, phone-first tracker for all my loans: outstanding balances, EMIs, time to close each loan, and an overall debt-free date using the **snowball** method (extra money goes to the smallest balance first; freed-up EMIs roll into the next loan).
 
+- **EMIs this month:** set a due day on a loan to see what's due or overdue, and log an EMI in one tap.
+- **Lump-sum calculator** (Plan tab): compare which loan to put extra cash on.
+- **Progress tab:** real balance vs. the saved plan, interest paid, and loans closed.
+
 Data is stored only in the browser (localStorage). Use the **Backup** tab to export/restore a JSON file.
 
 ## Run locally

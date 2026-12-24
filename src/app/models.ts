@@ -17,6 +17,14 @@ export interface Loan {
   /** Current outstanding balance */
   outstanding: number;
   notes: string;
+  /** Day of the month the EMI is due, 1-31; empty = not tracked */
+  dueDay?: number | null;
+  /** First month ('YYYY-MM') tracked for due EMIs */
+  dueFrom?: string;
+  /** Months the user marked as already paid without logging a payment */
+  settledMonths?: string[];
+  /** Month ('YYYY-MM') the loan was added to the app */
+  addedOn?: string;
 }
 
 export interface Payment {
@@ -28,6 +36,25 @@ export interface Payment {
   kind: 'emi' | 'prepayment';
   interest: number;
   principal: number;
+  /** The loan's EMI when this was logged, so later EMI changes don't affect it */
+  emi?: number;
+}
+
+/** A manual change to a loan's outstanding balance, kept so past months stay correct. */
+export interface Adjustment {
+  id: string;
+  loanId: string;
+  date: string;
+  /** New balance minus old balance */
+  change: number;
+}
+
+/** The payoff plan saved at a point in time, to compare real progress against. */
+export interface Baseline {
+  /** balances[0] is the end of this month, balances[1] the end of the next, ... */
+  month: string;
+  balances: number[];
+  loanIds: string[];
 }
 
 export interface AppData {
@@ -37,4 +64,6 @@ export interface AppData {
   /** Total amount you can put towards debt each month; null = sum of EMIs */
   monthlyBudget: number | null;
   strategy: Strategy;
+  adjustments: Adjustment[];
+  baseline: Baseline | null;
 }

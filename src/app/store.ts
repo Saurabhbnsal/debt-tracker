@@ -1,16 +1,53 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
-import { AppData, Loan, Payment, Strategy } from './models';
-import { monthlyRate, sum } from './finance';
+import { AppData, Baseline, Loan, Payment, Strategy } from './models';
+import { monthlyRate, simulate, sum } from './finance';
+import { isoDate, isoMonth } from './dates';
+import { dueInfo, trackingStart } from './due';
 
 const KEY = 'debt-tracker:v1';
 
-const empty = (): AppData => ({ version: 1, loans: [], payments: [], monthlyBudget: null, strategy: 'snowball' });
+const empty = (): AppData => ({
+  version: 1,
+  loans: [],
+  payments: [],
+  monthlyBudget: null,
+  strategy: 'snowball',
+  adjustments: [],
+  baseline: null,
+});
+
+/** Loans saved by older versions have no "added" month; fix it now so history starts from here. */
+const upgrade = (d: AppData): AppData => ({
+  ...d,
+  loans: d.loans.map((l) => (l.addedOn ? l : { ...l, addedOn: isoMonth() })),
+});
+
+/** The plan from today's balances, counting this month's EMI as paid if it's still due. */
+function makeBaseline(d: AppData): Baseline | null {
+  const active = d.loans.filter((l) => l.outstanding > 0.5);
+  if (!active.length) return null;
+  const month = isoMonth();
+  const sims = active.map((l) => {
+    const due = dueInfo(l, d.payments, isoDate());
+    let balance = l.outstanding;
+    if (due && !due.paidThisMonth) balance = Math.max(0, balance * (1 + monthlyRate(l.annualRate)) - l.emi);
+    return { id: l.id, balance, annualRate: l.annualRate, emi: l.emi };
+  });
+  const emis = sum(active.map((l) => l.emi));
+  const { balances } = simulate(sims, Math.max(d.monthlyBudget ?? emis, emis), 'snowball');
+  return { month, balances: balances.map(Math.round), loanIds: active.map((l) => l.id) };
+}
+
+/** Until the plan's first month ends, keep it in step with loan and budget edits. */
+const refreshBaseline = (d: AppData): AppData =>
+  !d.baseline || d.baseline.month === isoMonth() ? { ...d, baseline: makeBaseline(d) } : d;
 
 function load(): AppData {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return empty();
-    return { ...empty(), ...JSON.parse(raw), strategy: 'snowball' };
+    const d = upgrade({ ...empty(), ...JSON.parse(raw), strategy: 'snowball' });
+    return d.baseline ? d : refreshBaseline(d);
   } catch {
     return empty();
   }
@@ -24,6 +61,8 @@ export class Store {
 
   readonly loans = computed(() => this.data().loans);
   readonly payments = computed(() => this.data().payments);
+  readonly adjustments = computed(() => this.data().adjustments);
+  readonly baseline = computed(() => this.data().baseline);
   readonly strategy = computed(() => this.data().strategy);
   readonly activeLoans = computed(() => this.loans().filter((l) => l.outstanding > 0.5));
   readonly totalOutstanding = computed(() => sum(this.loans().map((l) => l.outstanding)));
@@ -51,14 +90,56 @@ export class Store {
     this.data.update((d) => ({ ...d, ...fn(d) }));
   }
 
-  saveLoan(loan: Loan) {
-    this.patch((d) => ({
-      loans: d.loans.some((l) => l.id === loan.id) ? d.loans.map((l) => (l.id === loan.id ? loan : l)) : [...d.loans, loan],
-    }));
+  saveLoan(input: Loan) {
+    this.data.update((d) => {
+      const old = d.loans.find((l) => l.id === input.id);
+      const loan: Loan = { ...input, addedOn: old?.addedOn ?? isoMonth() };
+      if (!loan.dueDay) {
+        loan.dueDay = null;
+        delete loan.dueFrom;
+        delete loan.settledMonths;
+      } else {
+        loan.dueFrom = old?.dueFrom ?? trackingStart();
+      }
+      const change = old ? loan.outstanding - old.outstanding : 0;
+      return refreshBaseline({
+        ...d,
+        loans: old ? d.loans.map((l) => (l.id === loan.id ? loan : l)) : [...d.loans, loan],
+        adjustments: change
+          ? [...d.adjustments, { id: newId(), loanId: loan.id, date: isoDate(), change }]
+          : d.adjustments,
+      });
+    });
+  }
+
+  /** Mark a month's EMI as already paid without touching the balance, or undo that. */
+  setSettled(loanId: string, month: string, settled: boolean) {
+    this.data.update((d) =>
+      refreshBaseline({
+        ...d,
+        loans: d.loans.map((l) => {
+          if (l.id !== loanId) return l;
+          const others = (l.settledMonths ?? []).filter((m) => m !== month);
+          return { ...l, settledMonths: settled ? [...others, month] : others };
+        }),
+      }),
+    );
+  }
+
+  /** Start comparing against a fresh plan from today's balances. */
+  resetBaseline() {
+    this.patch((d) => ({ baseline: makeBaseline(d) }));
   }
 
   deleteLoan(id: string) {
-    this.patch((d) => ({ loans: d.loans.filter((l) => l.id !== id), payments: d.payments.filter((p) => p.loanId !== id) }));
+    this.data.update((d) =>
+      refreshBaseline({
+        ...d,
+        loans: d.loans.filter((l) => l.id !== id),
+        payments: d.payments.filter((p) => p.loanId !== id),
+        adjustments: d.adjustments.filter((a) => a.loanId !== id),
+      }),
+    );
   }
 
   /** Record a payment and reduce the loan's outstanding by its principal portion. */
@@ -67,7 +148,7 @@ export class Store {
     if (!loan || amount <= 0) return;
     const interest = kind === 'emi' ? Math.min(amount, loan.outstanding * monthlyRate(loan.annualRate)) : 0;
     const principal = Math.min(loan.outstanding, amount - interest);
-    const payment: Payment = { id: newId(), loanId, date, amount, kind, interest, principal };
+    const payment: Payment = { id: newId(), loanId, date, amount, kind, interest, principal, emi: loan.emi };
     this.patch((d) => ({
       payments: [...d.payments, payment],
       loans: d.loans.map((l) => (l.id === loanId ? { ...l, outstanding: Math.max(0, l.outstanding - principal) } : l)),
@@ -85,7 +166,7 @@ export class Store {
   }
 
   setBudget(budget: number | null) {
-    this.patch(() => ({ monthlyBudget: budget }));
+    this.data.update((d) => refreshBaseline({ ...d, monthlyBudget: budget }));
   }
 
   setStrategy(strategy: Strategy) {
@@ -99,6 +180,7 @@ export class Store {
   importJson(text: string) {
     const parsed = JSON.parse(text) as AppData;
     if (!parsed || !Array.isArray(parsed.loans)) throw new Error('Not a Debt Tracker backup file');
-    this.data.set({ ...empty(), ...parsed });
+    const d = upgrade({ ...empty(), ...parsed });
+    this.data.set(d.baseline ? d : refreshBaseline(d));
   }
 }
