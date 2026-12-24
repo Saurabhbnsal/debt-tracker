@@ -26,6 +26,9 @@ import { PlanResult, SimLoan, durationLabel, inr, monthLabel, simulate } from '.
             <button class="chip" (click)="store.setBudget(null)">Reset to EMIs</button>
           }
         </div>
+        @if (!store.budgetIsCustom() && store.freedEmi() > 0) {
+          <p class="hint">Includes {{ inr(store.freedEmi()) }} from loans you've closed. Enter a different amount if you no longer pay that.</p>
+        }
         @if (shortfall() > 0) {
           <p class="warn">This is {{ inr(shortfall()) }} less than your total EMIs. The plan below assumes you pay at least your EMIs ({{ inr(store.totalEmi()) }}).</p>
         } @else if (store.extraPayment() > 0) {

@@ -23,6 +23,12 @@ interface Row {
       <h2>EMIs this month</h2>
       @if (rows().length) {
         <span class="muted small">{{ summary() }}</span>
+        @if (open().length > 1) {
+          <button class="primary wide-btn" (click)="payAll()">Log all {{ open().length }} EMIs · {{ inr(openTotal()) }}</button>
+        }
+        @if (store.lastBatch().length) {
+          <div class="batch"><span class="ok small">✓ {{ store.lastBatch().length }} EMIs logged</span><button class="link" (click)="store.undoBatch()">Undo all</button></div>
+        }
         <ul class="due-list">
           @for (r of rows(); track r.loan.id) {
             <li>
@@ -94,9 +100,13 @@ export class DueCard {
       .sort((a, b) => Number(this.isDone(a)) - Number(this.isDone(b)) || a.due.dueDate.localeCompare(b.due.dueDate));
   });
 
+  readonly open = computed(() => this.rows().filter((r) => !this.isDone(r)));
+  /** One EMI per loan, even if a loan is several behind */
+  readonly openTotal = computed(() => sum(this.open().map((r) => r.amount)));
+
   readonly summary = computed(() => {
     const rows = this.rows();
-    const open = rows.filter((r) => !this.isDone(r));
+    const open = this.open();
     if (!open.length) return 'All paid for this month';
     return `${rows.length - open.length} of ${rows.length} paid · ${inr(sum(open.map((r) => r.amount + r.loan.emi * this.laterUnpaid(r))))} to go`;
   });
@@ -128,6 +138,18 @@ export class DueCard {
     if (due.daysLeft === 0) return 'Due today';
     if (due.daysLeft === 1) return 'Due tomorrow';
     return `Due ${dayLabel(due.dueDate)} · in ${due.daysLeft} days`;
+  }
+
+  payAll() {
+    const rows = this.open();
+    const lines = rows.map((r) => {
+      const older = r.due.month < this.month ? ` (for ${ymLabel(r.due.month)})` : '';
+      return `${r.loan.name}: ${inr(r.amount)}${older}`;
+    });
+    const skipped = this.untracked().length;
+    const note = skipped ? `\n\nNot included (no due day): ${this.untracked().map((l) => l.name).join(', ')}` : '';
+    const ask = `Log ${rows.length} EMIs, ${inr(this.openTotal())}, as paid today?\n\n${lines.join('\n')}${note}`;
+    if (confirm(ask)) this.store.logEmis(rows.map((r) => ({ loanId: r.loan.id, amount: r.amount })), isoDate());
   }
 
   pay(r: Row) {

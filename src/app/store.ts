@@ -3,6 +3,7 @@ import { AppData, Baseline, Loan, Payment, Strategy } from './models';
 import { monthlyRate, simulate, sum } from './finance';
 import { isoDate, isoMonth } from './dates';
 import { dueInfo, trackingStart } from './due';
+import { parseBackup } from './backup';
 
 const KEY = 'debt-tracker:v1';
 
@@ -34,7 +35,8 @@ function makeBaseline(d: AppData): Baseline | null {
     return { id: l.id, balance, annualRate: l.annualRate, emi: l.emi };
   });
   const emis = sum(active.map((l) => l.emi));
-  const { balances } = simulate(sims, Math.max(d.monthlyBudget ?? emis, emis), 'snowball');
+  const budget = d.monthlyBudget ?? sum(d.loans.map((l) => l.emi));
+  const { balances } = simulate(sims, Math.max(budget, emis), 'snowball');
   return { month, balances: balances.map(Math.round), loanIds: active.map((l) => l.id) };
 }
 
@@ -68,8 +70,16 @@ export class Store {
   readonly totalOutstanding = computed(() => sum(this.loans().map((l) => l.outstanding)));
   readonly totalPrincipal = computed(() => sum(this.loans().map((l) => l.principal)));
   readonly totalEmi = computed(() => sum(this.activeLoans().map((l) => l.emi)));
-  /** What you put towards debt each month; defaults to the sum of EMIs. */
-  readonly monthlyBudget = computed(() => this.data().monthlyBudget ?? this.totalEmi());
+  /** EMIs of closed loans, which keep going into the snowball. */
+  readonly freedEmi = computed(() => sum(this.loans().map((l) => l.emi)) - this.totalEmi());
+  /** What you put towards debt each month; defaults to all EMIs, including those of closed loans. */
+  readonly monthlyBudget = computed(() => this.data().monthlyBudget ?? this.totalEmi() + this.freedEmi());
+  /** Payments added by the last "Log all", while all of them still exist. */
+  private readonly batch = signal<string[]>([]);
+  readonly lastBatch = computed(() => {
+    const ids = new Set(this.payments().map((p) => p.id));
+    return this.batch().length && this.batch().every((id) => ids.has(id)) ? this.batch() : [];
+  });
   readonly budgetIsCustom = computed(() => this.data().monthlyBudget !== null);
   /** Budget used for planning: never less than the EMIs you owe. */
   readonly effectiveBudget = computed(() => Math.max(this.monthlyBudget(), this.totalEmi()));
@@ -155,6 +165,18 @@ export class Store {
     }));
   }
 
+  /** Log one EMI for several loans, so they can be undone together. */
+  logEmis(items: { loanId: string; amount: number }[], date: string) {
+    const before = this.payments().length;
+    for (const i of items) this.logPayment(i.loanId, date, i.amount, 'emi');
+    this.batch.set(this.payments().slice(before).map((p) => p.id));
+  }
+
+  undoBatch() {
+    for (const id of this.lastBatch()) this.deletePayment(id);
+    this.batch.set([]);
+  }
+
   /** Undo a payment: delete it and add its principal back to the loan. */
   deletePayment(id: string) {
     const p = this.payments().find((x) => x.id === id);
@@ -177,9 +199,9 @@ export class Store {
     return JSON.stringify(this.data(), null, 2);
   }
 
-  importJson(text: string) {
-    const parsed = JSON.parse(text) as AppData;
-    if (!parsed || !Array.isArray(parsed.loans)) throw new Error('Not a Debt Tracker backup file');
+  /** Replace everything with a backup already checked by parseBackup. */
+  restore(parsed: ReturnType<typeof parseBackup>) {
+    this.batch.set([]);
     const d = upgrade({ ...empty(), ...parsed });
     this.data.set(d.baseline ? d : refreshBaseline(d));
   }

@@ -3,6 +3,8 @@ import { Store } from './store';
 import { Loans } from './loans';
 import { Plan } from './plan';
 import { Progress } from './progress';
+import { parseBackup } from './backup';
+import { isoDate } from './dates';
 import { durationLabel, inr, monthLabel, simulate } from './finance';
 
 type Tab = 'loans' | 'plan' | 'progress' | 'backup';
@@ -36,7 +38,7 @@ export class App {
     const blob = new Blob([this.store.exportJson()], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `debt-tracker-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `debt-tracker-backup-${isoDate()}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
     this.message.set('Backup downloaded.');
@@ -45,12 +47,18 @@ export class App {
   async importData(ev: Event) {
     const file = (ev.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    if (!confirm('Replace all current data with this backup?')) return;
     try {
-      this.store.importJson(await file.text());
-      this.message.set('Backup restored.');
+      // Check the file fully before touching current data.
+      const backup = parseBackup(await file.text());
+      const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+      const now = `${count(this.store.loans().length, 'loan')} and ${count(this.store.payments().length, 'payment')}`;
+      const next = `${count(backup.loans.length, 'loan')} and ${count(backup.payments.length, 'payment')}`;
+      if (confirm(`Replace your current data (${now}) with this backup (${next})?`)) {
+        this.store.restore(backup);
+        this.message.set('Backup restored.');
+      }
     } catch (e) {
-      this.message.set(`Couldn't restore: ${(e as Error).message}`);
+      this.message.set(`Nothing was changed. ${(e as Error).message}`);
     }
     (ev.target as HTMLInputElement).value = '';
   }
