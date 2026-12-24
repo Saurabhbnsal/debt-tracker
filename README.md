@@ -6,7 +6,7 @@ Personal, phone-first tracker for all my loans: outstanding balances, EMIs, time
 - **Lump-sum calculator** (Plan tab): compare which loan to put extra cash on.
 - **Progress tab:** real balance vs. the saved plan, interest paid, and loans closed.
 
-Data is stored only in the browser (localStorage). Use the **Backup** tab to export/restore a JSON file.
+Data is stored in the browser (localStorage). Signing in with Google on the **Backup** tab also syncs it to a private Firestore document; publish `firestore.rules` in the Firebase console. You can also export/restore a JSON file there.
 
 ## Run locally
 
