@@ -10,9 +10,10 @@
     @case ('plan') { <app-plan /> }
     @case ('progress') { <app-progress /> }
     @case ('backup') {
+      <app-sync-card />
       <section class="card">
         <h2>Backup</h2>
-        <p class="muted small">Your data is saved only in this browser on this phone. Clearing browser data deletes it, so download a backup now and then.</p>
+        <p class="muted small">{{ sync.user() ? 'Your data is saved online and on this device. A backup file is an extra copy you control.' : 'Your data is saved only in this browser on this phone. Clearing browser data deletes it, so download a backup now and then.' }}</p>
         <div class="stack">
           <button class="primary" (click)="exportData()">Download backup</button>
           <label class="ghost filebtn">Restore from backup
@@ -54,6 +55,19 @@
         <p>That was your last loan. You're debt free!</p>
       }
       <button class="primary" (click)="store.justClosed.set([])">Done</button>
+    </div>
+  </div>
+}
+
+@if (sync.conflict(); as c) {
+  <div class="overlay">
+    <div class="card party" role="dialog" aria-modal="true" aria-labelledby="conflict-title">
+      <h2 id="conflict-title">Which copy should we keep?</h2>
+      <p class="small">This device and the online copy are different. The one you don't pick stays on this device, so you can switch back.</p>
+      <div class="stack">
+        <button class="ghost" (click)="sync.resolve('here')">Keep this device<br /><span class="muted small">{{ c.here }}</span></button>
+        <button class="ghost" (click)="sync.resolve('online')">Keep online copy<br /><span class="muted small">{{ c.online }}</span></button>
+      </div>
     </div>
   </div>
 }

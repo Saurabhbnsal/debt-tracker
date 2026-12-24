@@ -61,6 +61,9 @@ export const newId = () => crypto.randomUUID();
 export class Store {
   private readonly data = signal<AppData>(load());
 
+  readonly key = KEY;
+  /** Everything as text, for syncing */
+  readonly snapshot = computed(() => JSON.stringify(this.data()));
   readonly loans = computed(() => this.data().loans);
   readonly payments = computed(() => this.data().payments);
   readonly adjustments = computed(() => this.data().adjustments);
@@ -198,6 +201,11 @@ export class Store {
 
   setStrategy(strategy: Strategy) {
     this.patch(() => ({ strategy }));
+  }
+
+  /** Read again after another tab changed the saved data. */
+  reload() {
+    this.data.set(load());
   }
 
   exportJson(): string {

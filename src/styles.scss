@@ -52,7 +52,7 @@ main {
   gap: 12px;
 }
 
-app-home, app-loans, app-plan, app-progress { display: flex; flex-direction: column; gap: 12px; }
+app-home, app-sync-card, app-loans, app-plan, app-progress { display: flex; flex-direction: column; gap: 12px; }
 
 /* ---------- Cards ---------- */
 .card {
