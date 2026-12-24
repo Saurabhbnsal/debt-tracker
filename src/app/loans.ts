@@ -4,7 +4,8 @@ import { Store } from './store';
 import { Loan, Payment } from './models';
 import { durationLabel, inr, monthLabel, monthlyRate, monthsToClose, simulate, sum } from './finance';
 import { LoanForm } from './loan-form';
-import { DueCard } from './due-card';
+import { Ui } from './ui';
+import { NgTemplateOutlet } from '@angular/common';
 import { isoDate } from './dates';
 
 interface LoanView {
@@ -14,61 +15,69 @@ interface LoanView {
   interestLeft: number;
   payments: Payment[];
   emiTooLow: boolean;
+  isClosed: boolean;
 }
 
 @Component({
   selector: 'app-loans',
-  imports: [FormsModule, LoanForm, DueCard],
+  imports: [FormsModule, LoanForm, NgTemplateOutlet],
   template: `
-    @if (editing() !== undefined) {
-      <app-loan-form [loan]="editing()!" (saved)="save($event)" (cancel)="editing.set(undefined)" />
+    @if (ui.editing() !== undefined) {
+      <app-loan-form [loan]="ui.editing()!" (saved)="save($event)" (cancel)="ui.closeForm()" (remove)="remove(ui.editing()!)" />
     } @else {
-      @if (store.loans().length) {
-        <app-due-card (edit)="editing.set($event)" />
-      }
       <div class="toolbar">
         <h2>Your loans</h2>
-        <button class="primary" (click)="editing.set(null)">+ Add loan</button>
+        <button class="primary sm" (click)="ui.openForm(null)">+ Add loan</button>
       </div>
-    }
 
-    @if (!views().length && editing() === undefined) {
-      <div class="card empty">
-        <p>No loans yet. Add your first loan to see when you'll be debt free.</p>
+      @if (!views().length) {
+        <div class="card empty"><p>No loans yet. Add your first loan to see when you'll be debt free.</p></div>
+      }
+
+      <div class="loan-list">
+        @for (v of active(); track v.loan.id) { <ng-container [ngTemplateOutlet]="card" [ngTemplateOutletContext]="{ $implicit: v }" /> }
       </div>
-    }
 
-    <div class="loan-list">
-      @for (v of views(); track v.loan.id) {
-        <article class="card loan" [class.closed]="v.loan.outstanding <= 0.5">
-          <header>
-            <div>
-              <h3>{{ v.loan.name }}</h3>
-              <span class="muted">{{ v.loan.lender }}{{ v.loan.lender ? ' · ' : '' }}{{ v.loan.annualRate }}% p.a.</span>
-            </div>
-            <div class="row-actions">
-              <button class="ghost sm" (click)="togglePay(v.loan.id)">Log payment</button>
-              <button class="ghost sm" (click)="editing.set(v.loan)">Edit</button>
-              <button class="ghost sm danger" (click)="remove(v.loan)">Delete</button>
-            </div>
-          </header>
-
-          <div class="progress" [attr.aria-label]="v.paidPct + '% repaid'">
-            <div [style.width.%]="v.paidPct"></div>
+      @if (closed().length) {
+        <details class="closed-loans">
+          <summary>Closed loans ({{ closed().length }})</summary>
+          <div class="loan-list">
+            @for (v of closed(); track v.loan.id) { <ng-container [ngTemplateOutlet]="card" [ngTemplateOutletContext]="{ $implicit: v }" /> }
           </div>
-          <div class="muted small">{{ v.paidPct }}% of {{ inr(v.loan.principal) }} repaid</div>
+        </details>
+      }
+    }
 
+    <ng-template #card let-v>
+      <article class="card loan">
+        <button class="loan-head" [attr.aria-expanded]="openId() === v.loan.id" (click)="toggleOpen(v.loan.id)">
+          <span class="due-row">
+            <span class="col"><strong>{{ v.loan.name }}</strong><span class="muted small">{{ v.loan.lender }}{{ v.loan.lender ? ' · ' : '' }}{{ v.loan.annualRate }}%</span></span>
+            <span class="col right"><strong>{{ inr(v.loan.outstanding) }}</strong><span class="muted small">{{ v.isClosed ? 'Closed' : 'EMI ' + inr(v.loan.emi) }}</span></span>
+          </span>
+          <span class="progress"><span [style.width.%]="v.paidPct"></span></span>
+          <span class="axis"><span>{{ v.paidPct }}% repaid</span><span>{{ openId() === v.loan.id ? 'Less ▴' : 'More ▾' }}</span></span>
+        </button>
+
+        @if (v.emiTooLow) {
+          <p class="warn">The EMI doesn't cover the monthly interest of {{ inr(v.loan.outstanding * monthlyRate(v.loan.annualRate)) }}, so this loan will never close.</p>
+        }
+
+        @if (openId() === v.loan.id) {
           <dl class="stats">
-            <div><dt>Outstanding</dt><dd>{{ inr(v.loan.outstanding) }}</dd></div>
-            <div><dt>Monthly EMI</dt><dd>{{ inr(v.loan.emi) }}</dd></div>
+            <div><dt>Loan amount</dt><dd>{{ inr(v.loan.principal) }}</dd></div>
+            <div><dt>EMI due day</dt><dd>{{ v.loan.dueDay || 'Not set' }}</dd></div>
             <div><dt>Time to close</dt><dd>{{ durationLabel(v.months) }}</dd></div>
             <div><dt>Closes</dt><dd>{{ v.months === null ? '—' : v.months === 0 ? 'Done' : monthLabel(v.months) }}</dd></div>
             <div><dt>Interest left</dt><dd>{{ v.months === null ? '—' : inr(v.interestLeft) }}</dd></div>
           </dl>
+          <p class="hint">Dates here assume you pay only this loan's EMI.</p>
+          @if (v.loan.notes) { <p class="hint">{{ v.loan.notes }}</p> }
 
-          @if (v.emiTooLow) {
-            <p class="warn">The EMI doesn't cover the monthly interest of {{ inr(v.loan.outstanding * monthlyRate(v.loan.annualRate)) }}, so this loan will never close.</p>
-          }
+          <div class="row-actions">
+            @if (!v.isClosed) { <button class="ghost sm" (click)="togglePay(v.loan.id)">Log payment</button> }
+            <button class="ghost sm" (click)="ui.openForm(v.loan)">Edit</button>
+          </div>
 
           @if (payingId() === v.loan.id) {
             <form class="pay" (ngSubmit)="logPayment(v.loan)">
@@ -101,9 +110,9 @@ interface LoanView {
               </ul>
             </details>
           }
-        </article>
-      }
-    </div>
+        }
+      </article>
+    </ng-template>
   `,
 })
 export class Loans {
@@ -113,8 +122,8 @@ export class Loans {
   protected readonly monthLabel = monthLabel;
   protected readonly monthlyRate = monthlyRate;
 
-  /** undefined = no form; null = new loan; Loan = editing that loan */
-  readonly editing = signal<Loan | null | undefined>(undefined);
+  protected readonly ui = inject(Ui);
+  readonly openId = signal<string | null>(null);
   readonly payingId = signal<string | null>(null);
   payDate = '';
   payAmount: number | null = null;
@@ -132,20 +141,31 @@ export class Loans {
         months,
         interestLeft: sim.totalInterest,
         payments: payments.filter((p) => p.loanId === loan.id).sort((a, b) => b.date.localeCompare(a.date)),
+        isClosed: loan.outstanding <= 0.5,
         emiTooLow: months === null && loan.outstanding > 0.5,
       };
     });
   });
 
+  readonly active = computed(() => this.views().filter((v) => !v.isClosed));
+  readonly closed = computed(() => this.views().filter((v) => v.isClosed));
+
   sumPaid = (ps: Payment[]) => sum(ps.map((p) => p.amount));
 
   save(loan: Loan) {
     this.store.saveLoan(loan);
-    this.editing.set(undefined);
+    this.ui.closeForm();
   }
 
   remove(loan: Loan) {
-    if (confirm(`Delete "${loan.name}" and its payment history?`)) this.store.deleteLoan(loan.id);
+    if (!confirm(`Delete "${loan.name}" and its payment history?`)) return;
+    this.store.deleteLoan(loan.id);
+    this.ui.closeForm();
+  }
+
+  toggleOpen(id: string) {
+    this.openId.set(this.openId() === id ? null : id);
+    this.payingId.set(null);
   }
 
   togglePay(id: string) {

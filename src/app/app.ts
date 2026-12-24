@@ -1,38 +1,30 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Store } from './store';
+import { Home } from './home';
+import { Ui } from './ui';
 import { Loans } from './loans';
 import { Plan } from './plan';
 import { Progress } from './progress';
 import { parseBackup } from './backup';
 import { isoDate } from './dates';
-import { durationLabel, inr, monthLabel, simulate } from './finance';
-
-type Tab = 'loans' | 'plan' | 'progress' | 'backup';
+import { inr } from './finance';
 
 @Component({
   selector: 'app-root',
-  imports: [Loans, Plan, Progress],
+  imports: [Home, Loans, Plan, Progress],
   templateUrl: './app.html',
 })
 export class App {
   protected readonly store = inject(Store);
   protected readonly inr = inr;
-  protected readonly durationLabel = durationLabel;
-  protected readonly monthLabel = monthLabel;
-  readonly tab = signal<Tab>('loans');
+  protected readonly ui = inject(Ui);
+  protected readonly titles = { home: 'Debt Tracker', loans: 'Loans', plan: 'Plan', progress: 'Progress', backup: 'Backup' };
+  protected readonly confetti = Array.from({ length: 24 }, (_, i) => i);
   readonly message = signal('');
 
-  readonly plan = computed(() =>
-    simulate(
-      this.store.activeLoans().map((l) => ({ id: l.id, balance: l.outstanding, annualRate: l.annualRate, emi: l.emi })),
-      this.store.effectiveBudget(),
-      'snowball',
-    ),
-  );
-  readonly repaidPct = computed(() => {
-    const p = this.store.totalPrincipal();
-    return p > 0 ? Math.round(Math.max(0, (1 - this.store.totalOutstanding() / p) * 100)) : 0;
-  });
+  /** Where the closed loans' EMIs go next in the snowball. */
+  readonly nextTarget = computed(() => [...this.store.activeLoans()].sort((a, b) => a.outstanding - b.outstanding)[0]);
+  readonly closedNames = computed(() => this.store.justClosed().map((l) => l.name).join(' and '));
 
   exportData() {
     const blob = new Blob([this.store.exportJson()], { type: 'application/json' });

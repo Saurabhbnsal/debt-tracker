@@ -71,3 +71,13 @@ export function closedLoans(loans: Loan[], payments: Payment[], adjustments: Adj
     })
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
 }
+
+/**
+ * Actual vs plan at the end of the last finished month, so an EMI due later
+ * this month doesn't look like falling behind.
+ */
+export function latestGap(points: HistoryPoint[], now = isoMonth()) {
+  const p = points.filter((x) => x.month < now).at(-1);
+  if (!p || p.plan === null) return null;
+  return { month: p.month, amount: Math.abs(p.plan - p.balance), ahead: p.balance < p.plan };
+}

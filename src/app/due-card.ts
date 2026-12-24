@@ -1,5 +1,6 @@
-import { Component, computed, inject, output } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { Store } from './store';
+import { Ui } from './ui';
 import { Loan, Payment } from './models';
 import { inr, monthlyRate, sum } from './finance';
 import { dayLabel, isoDate, ymLabel } from './dates';
@@ -31,31 +32,18 @@ interface Row {
         }
         <ul class="due-list">
           @for (r of rows(); track r.loan.id) {
-            <li>
-              <div class="due-row">
-                <div>
-                  <strong>{{ r.loan.name }}</strong>
-                  <span class="small" [class.late]="isLate(r)" [class.ok]="isDone(r)" [class.muted]="!isLate(r) && !isDone(r)">{{ status(r) }}</span>
-                </div>
-                <div>
-                  @if (isDone(r)) {
-                    @if (r.lastPayment; as p) {
-                      <button class="link" (click)="store.deletePayment(p.id)" [attr.aria-label]="'Undo ' + r.loan.name + ' payment'">Undo {{ inr(p.amount) }}</button>
-                    } @else if (r.settledNow) {
-                      <button class="link" (click)="store.setSettled(r.loan.id, month, false)" [attr.aria-label]="'Undo ' + r.loan.name + ' marked as paid'">Undo</button>
-                    }
-                  } @else {
-                    <strong>{{ inr(r.amount) }}</strong>
-                    @if (r.due.partPaid > 0) { <span class="muted small">left to pay</span> }
-                  }
-                </div>
+            <li class="tick-row">
+              <button class="tick" role="checkbox" [class.on]="isPaid(r)" [disabled]="!canToggle(r)" [attr.aria-checked]="isPaid(r)" [attr.aria-label]="r.loan.name + ' EMI paid'" (click)="toggle(r)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7" /></svg>
+              </button>
+              <div class="tick-main">
+                <strong>{{ r.loan.name }}</strong>
+                <span class="small" [class.late]="isLate(r)" [class.ok]="isPaid(r)" [class.muted]="!isLate(r) && !isPaid(r)">{{ status(r) }}</span>
+                @if (!isDone(r) && (isLate(r) || !r.due.started)) {
+                  <button class="link" (click)="store.setSettled(r.loan.id, r.due.month, true)">Already paid? Skip without changing the balance</button>
+                }
               </div>
-              @if (!isDone(r)) {
-                <div class="due-actions">
-                  <button class="primary sm" (click)="pay(r)">Log {{ inr(r.amount) }} paid</button>
-                  <button class="link" (click)="store.setSettled(r.loan.id, r.due.month, true)">Balance already includes it</button>
-                </div>
-              }
+              <strong [class.muted]="isDone(r)">{{ inr(isDone(r) ? (r.lastPayment?.amount ?? r.loan.emi) : r.amount) }}</strong>
             </li>
           }
         </ul>
@@ -64,7 +52,7 @@ interface Row {
         <p class="hint">Add a due day to see when each EMI is due:</p>
         <div class="chips">
           @for (l of untracked(); track l.id) {
-            <button class="chip" (click)="edit.emit(l)">{{ l.name }}</button>
+            <button class="chip" (click)="ui.openForm(l)">{{ l.name }}</button>
           }
         </div>
       }
@@ -74,7 +62,7 @@ interface Row {
 export class DueCard {
   protected readonly store = inject(Store);
   protected readonly inr = inr;
-  readonly edit = output<Loan>();
+  protected readonly ui = inject(Ui);
 
   private readonly today = isoDate();
   protected readonly month = this.today.slice(0, 7);
@@ -124,10 +112,10 @@ export class DueCard {
   }
 
   status(r: Row): string {
-    if (r.closed) return '✓ Loan closed';
+    if (r.closed) return 'Loan closed';
     const { due } = r;
     if (!due.started && due.paidThisMonth) return `First EMI due ${dayLabel(due.dueDate)}`;
-    if (due.paidThisMonth) return `✓ Paid · next due ${dayLabel(due.dueDate)}`;
+    if (due.paidThisMonth) return `Paid · next due ${dayLabel(due.dueDate)}`;
     if (due.daysLeft < 0) {
       const days = -due.daysLeft;
       const late = `${days} day${days > 1 ? 's' : ''} overdue`;
@@ -152,7 +140,13 @@ export class DueCard {
     if (confirm(ask)) this.store.logEmis(rows.map((r) => ({ loanId: r.loan.id, amount: r.amount })), isoDate());
   }
 
-  pay(r: Row) {
-    this.store.logPayment(r.loan.id, isoDate(), r.amount, 'emi');
+  /** Paid, as opposed to simply not due yet. */
+  isPaid = (r: Row) => this.isDone(r) && (r.closed || r.due.started);
+  canToggle = (r: Row) => !this.isDone(r) || !!r.lastPayment || r.settledNow;
+
+  toggle(r: Row) {
+    if (!this.isDone(r)) this.store.logPayment(r.loan.id, isoDate(), r.amount, 'emi');
+    else if (r.lastPayment) this.store.deletePayment(r.lastPayment.id);
+    else this.store.setSettled(r.loan.id, this.month, false);
   }
 }

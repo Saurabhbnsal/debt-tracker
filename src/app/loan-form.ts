@@ -53,6 +53,9 @@ import { newId } from './store';
         <button type="button" class="ghost" (click)="cancel.emit()">Cancel</button>
         <button type="submit" class="primary" [disabled]="f.invalid">Save loan</button>
       </div>
+      @if (loan()) {
+        <button type="button" class="link danger delete" (click)="remove.emit()">Delete this loan</button>
+      }
     </form>
   `,
 })
@@ -60,6 +63,7 @@ export class LoanForm implements OnInit {
   readonly loan = input<Loan | null>(null);
   readonly saved = output<Loan>();
   readonly cancel = output<void>();
+  readonly remove = output<void>();
 
   m!: Loan;
   hint = '';

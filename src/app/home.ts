@@ -1,0 +1,92 @@
+import { Component, computed, inject } from '@angular/core';
+import { Store } from './store';
+import { Ui } from './ui';
+import { DueCard } from './due-card';
+import { durationLabel, inr, monthLabel, simulate } from './finance';
+import { ymLabel } from './dates';
+import { buildHistory, latestGap } from './history';
+
+@Component({
+  selector: 'app-home',
+  imports: [DueCard],
+  template: `
+    @if (!store.loans().length) {
+      <section class="card empty">
+        <h2>Welcome</h2>
+        <p>Add your first loan to see when you'll be debt free.</p>
+        <button class="primary" (click)="ui.openForm(null)">+ Add loan</button>
+      </section>
+    } @else {
+      <section class="card headline">
+        @if (store.activeLoans().length) {
+          <span class="muted">Debt free by</span>
+          <strong class="date">{{ plan().months === null ? 'Never at this pace' : monthLabel(plan().months!) }}</strong>
+          @if (plan().months !== null) { <span class="muted small">{{ durationLabel(plan().months) }} to go</span> }
+        } @else {
+          <span class="muted">All loans closed</span>
+          <strong class="date">Debt free!</strong>
+        }
+        <div class="progress"><div [style.width.%]="repaidPct()"></div></div>
+        <div class="axis"><span>{{ repaidPct() }}% repaid</span><span>{{ inr(store.totalPrincipal()) }} borrowed</span></div>
+        <dl class="stats three">
+          <div><dt>Outstanding</dt><dd>{{ inr(store.totalOutstanding()) }}</dd></div>
+          <div><dt>Monthly EMIs</dt><dd>{{ inr(store.totalEmi()) }}</dd></div>
+          <div><dt>Interest left</dt><dd>{{ plan().months === null ? '—' : inr(plan().totalInterest) }}</dd></div>
+        </dl>
+      </section>
+
+      <app-due-card />
+
+      @if (next(); as n) {
+        <button class="card nav-card" (click)="ui.go('plan')">
+          <span><span class="muted small">Next loan to close</span><strong>{{ n.name }}</strong><span class="muted small">{{ inr(n.balance) }} left · {{ monthLabel(n.month) }}</span></span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+      }
+      <button class="card nav-card" (click)="ui.go('progress')">
+        <span>
+          <span class="muted small">Against your plan</span>
+          @if (gap(); as g) {
+            <strong>{{ g.amount < 1 ? 'On plan' : inr(g.amount) + (g.ahead ? ' ahead' : ' behind') }}</strong>
+            <span class="muted small">At the end of {{ ymLabel(g.month) }}</span>
+          } @else {
+            <strong>Starts after this month</strong>
+            <span class="muted small">Log your EMIs to see if you're ahead</span>
+          }
+        </span>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
+    }
+  `,
+})
+export class Home {
+  protected readonly store = inject(Store);
+  protected readonly ui = inject(Ui);
+  protected readonly inr = inr;
+  protected readonly durationLabel = durationLabel;
+  protected readonly monthLabel = monthLabel;
+  protected readonly ymLabel = ymLabel;
+
+  readonly plan = computed(() =>
+    simulate(
+      this.store.activeLoans().map((l) => ({ id: l.id, balance: l.outstanding, annualRate: l.annualRate, emi: l.emi })),
+      this.store.effectiveBudget(),
+      'snowball',
+    ),
+  );
+  readonly repaidPct = computed(() => {
+    const p = this.store.totalPrincipal();
+    return p > 0 ? Math.round(Math.min(100, Math.max(0, (1 - this.store.totalOutstanding() / p) * 100))) : 0;
+  });
+  readonly next = computed(() => {
+    const close = this.plan().closeMonth;
+    return this.store
+      .activeLoans()
+      .flatMap((l) => (close[l.id] ? [{ name: l.name, balance: l.outstanding, month: close[l.id]! }] : []))
+      .sort((a, b) => a.month - b.month)
+      .at(0);
+  });
+  readonly gap = computed(() =>
+    latestGap(buildHistory(this.store.loans(), this.store.payments(), this.store.adjustments(), this.store.baseline())),
+  );
+}

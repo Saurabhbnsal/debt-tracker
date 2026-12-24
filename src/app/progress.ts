@@ -2,13 +2,15 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Store } from './store';
 import { inr, sum } from './finance';
 import { addMonths, dayLabel, isoMonth, monthsBetween, ymLabel } from './dates';
-import { buildHistory, closedLoans, planAt } from './history';
+import { Yearly } from './yearly';
+import { buildHistory, closedLoans, latestGap, planAt } from './history';
 
 const W = 320;
 const LOOKAHEAD = 6;
 
 @Component({
   selector: 'app-progress',
+  imports: [Yearly],
   template: `
     @if (!store.loans().length) {
       <div class="card empty"><p>Add a loan to start tracking your progress.</p></div>
@@ -63,6 +65,8 @@ const LOOKAHEAD = 6;
         <p class="hint">Counts only payments logged in this app.</p>
       </section>
 
+      <app-yearly />
+
       <section class="card">
         <h2>Loans closed</h2>
         @if (closed().length) {
@@ -113,12 +117,7 @@ export class Progress {
     };
   });
 
-  /** Compares the last finished month, so an EMI due later this month doesn't look like falling behind. */
-  readonly gap = computed(() => {
-    const p = this.points().filter((x) => x.month < this.now).at(-1);
-    if (!p || p.plan === null) return null;
-    return { month: p.month, amount: Math.abs(p.plan - p.balance), ahead: p.balance < p.plan };
-  });
+  readonly gap = computed(() => latestGap(this.points(), this.now));
 
   readonly stale = computed(() => {
     const b = this.store.baseline();

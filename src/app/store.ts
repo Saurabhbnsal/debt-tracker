@@ -74,6 +74,8 @@ export class Store {
   readonly freedEmi = computed(() => sum(this.loans().map((l) => l.emi)) - this.totalEmi());
   /** What you put towards debt each month; defaults to all EMIs, including those of closed loans. */
   readonly monthlyBudget = computed(() => this.data().monthlyBudget ?? this.totalEmi() + this.freedEmi());
+  /** Loans that were just closed, for the congratulations message. */
+  readonly justClosed = signal<Loan[]>([]);
   /** Payments added by the last "Log all", while all of them still exist. */
   private readonly batch = signal<string[]>([]);
   readonly lastBatch = computed(() => {
@@ -101,6 +103,8 @@ export class Store {
   }
 
   saveLoan(input: Loan) {
+    const was = this.loans().find((l) => l.id === input.id)?.outstanding ?? 0;
+    if (was > 0.5 && input.outstanding <= 0.5) this.justClosed.update((x) => [...x, input]);
     this.data.update((d) => {
       const old = d.loans.find((l) => l.id === input.id);
       const loan: Loan = { ...input, addedOn: old?.addedOn ?? isoMonth() };
@@ -158,6 +162,7 @@ export class Store {
     if (!loan || amount <= 0) return;
     const interest = kind === 'emi' ? Math.min(amount, loan.outstanding * monthlyRate(loan.annualRate)) : 0;
     const principal = Math.min(loan.outstanding, amount - interest);
+    if (loan.outstanding > 0.5 && loan.outstanding - principal <= 0.5) this.justClosed.update((x) => [...x, loan]);
     const payment: Payment = { id: newId(), loanId, date, amount, kind, interest, principal, emi: loan.emi };
     this.patch((d) => ({
       payments: [...d.payments, payment],
