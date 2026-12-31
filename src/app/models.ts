@@ -57,6 +57,17 @@ export interface Baseline {
   loanIds: string[];
 }
 
+/** One finished monthly check-in. */
+export interface CheckIn {
+  /** Month it was done in, 'YYYY-MM' */
+  month: string;
+  date: string;
+  /** Total left at the end of the check-in */
+  outstanding: number;
+  /** Extra planned each month, above EMIs */
+  extra: number;
+}
+
 export interface AppData {
   version: 1;
   loans: Loan[];
@@ -66,4 +77,6 @@ export interface AppData {
   strategy: Strategy;
   adjustments: Adjustment[];
   baseline: Baseline | null;
+  /** Missing until the first check-in. Don't add a default: it would make every synced device look changed. */
+  checkIns?: CheckIn[];
 }

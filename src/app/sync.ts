@@ -94,7 +94,7 @@ export class Sync {
     // Save shortly after every change, and catch up when a form closes.
     effect(() => {
       this.store.snapshot();
-      this.ui.editing();
+      this.ui.busy();
       untracked(() => this.schedule());
     });
     document.addEventListener('visibilitychange', () => void this.syncNow());
@@ -191,7 +191,7 @@ export class Sync {
         // An emptied device must never silently erase the online copy.
         else if (!this.store.loans().length && parseBackup(copy.json).loans.length > 1) this.ask(copy);
         else await this.push(user.uid, copy.rev);
-      } else if (this.ui.editing() !== undefined) {
+      } else if (this.ui.busy()) {
         return; // don't swap data under an open form; runs again when it closes
       } else if (known ? !changed() : !this.store.loans().length) {
         this.take(user.uid, copy);

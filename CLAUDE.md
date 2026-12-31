@@ -18,6 +18,7 @@ Working and building cleanly. No automated tests yet.
 - **Plan:** monthly budget, snowball plan, pay-more slider, lump-sum comparison, payoff order, comparison with EMIs-only and highest-rate-first
 - **Progress:** actual vs saved plan, totals, April–March yearly summary, closed loans, month-by-month table
 - **Milestones:** 25/50/75/100% repaid with dates and expected months, interest saved by prepayments, a message when one is reached, and the next one on Home
+- **Monthly check-in** (branch `monthly-check-in`, waiting for the owner's OK to merge into `main` and go live): a Home card each month until done; log missed EMIs, match lender balances, review last month, set the extra. Past ones are listed on Progress
 - **Backup:** Google sign-in with cloud sync, JSON download/restore
 
 ## Decisions
@@ -27,19 +28,24 @@ Working and building cleanly. No automated tests yet.
 - A closed loan's EMI stays in the monthly budget and rolls into the next loan.
 - Milestones are worked out from loans and payments, not saved, so undo and old backups just work.
 - The balance shows in two places on purpose: bars on Home for motivation, actual vs plan line on Progress for detail.
+- The check-in asks for lender balances every month. Corrections are dated to the end of last month, so that month's review is right.
 - All data stays on the device unless the user signs in to sync.
 
-## Ideas (suggested 1 Jan 2027, milestones built; the rest not started)
+## Ideas (suggested 1 Jan 2027, none agreed or started)
 
-1. Safe-to-pay-extra: income minus essentials, EMIs and a small emergency buffer
-2. "Should I take this on?": how a new EMI or purchase moves the debt-free date
-3. Monthly check-in: match balances to lender statements, review the month, set next month's extra (owner asked how it would work; design proposed, not agreed)
-4. EMI reminders through a phone calendar export
-5. Floating-rate changes, with the effect on tenure and interest
-6. Prepayment charges and lock-ins per loan, used in the lump-sum results
-7. Balance transfer/refinance calculator, including fees
-8. Credit cards and money borrowed from family or friends
-9. Later: net worth, and a plan for investing the EMIs once debt free
+1. Extra payment as a tick on Home, next to the EMIs, logged as a prepayment on the smallest loan
+2. Safe-to-pay-extra: income minus essentials, EMIs and a small emergency buffer; feeds the check-in's last step
+3. Loan closure checklist: no-dues certificate, stop auto-debit, credit report, release of security
+4. Yearly step-up: raise the monthly amount by a % each year, and see the new debt-free date
+5. Expected bonuses: add future lump sums with a month, and include them in the plan
+6. Interest per day: what the debt costs daily, falling as balances fall
+7. "Should I take this on?": how a new EMI or purchase moves the debt-free date
+8. EMI reminders through a phone calendar export
+9. Floating-rate changes, with the effect on tenure and interest
+10. Prepayment charges and lock-ins per loan, used in the lump-sum results
+11. Balance transfer/refinance calculator, including fees
+12. Credit cards and money borrowed from family or friends
+13. Later: net worth, and a plan for investing the EMIs once debt free
 
 Also worth doing: tests for `finance.ts`, `due.ts`, `history.ts`, `backup.ts` and `sync.ts`.
 
@@ -53,14 +59,17 @@ Angular 22 standalone components with signals and inline templates. No router in
 - `due.ts`, `dates.ts`: which EMI is due; local-date helpers
 - `history.ts`: rebuilds past balances by rewinding payments and adjustments
 - `milestones.ts`, `milestone-card.ts`: milestone and interest-saved maths; their card on Progress
+- `review.ts`, `check-in.ts`: check-in rules; its four-step screen
 - `backup.ts`: `parseBackup()` checks both backup files and synced data
 - `sync.ts`, `cloud.ts`, `firebase-config.ts`: sync rules, Firebase access, public web config
 - Screens: `home`, `balance-chart`, `due-card`, `loans`, `loan-form`, `plan`, `pay-more`, `lump-sum`, `progress`, `yearly`, `sync-card`
 
 ## Take care
 
-- Real data is in use. Saved data and old backups must keep loading: make new fields optional, or give them defaults in `empty()`/`upgrade()` in `store.ts`, and check them in `parseBackup()`.
+- Real data is in use. Saved data and old backups must keep loading: make new fields optional, and check them in `parseBackup()`.
 - Sync stores the whole data set as one JSON string in `users/{uid}`, with a revision number. If both sides changed, the user chooses; never overwrite silently.
+- Don't add new keys to `empty()` or `upgrade()` lightly: the saved text changes, so every synced device looks edited and may ask the user to choose a copy. Prefer optional fields written on first use, like `checkIns`.
+- While a form or the check-in is open, `ui.busy()` stops sync from replacing data under it.
 - `firestore.rules` is not deployed by CI. Changes must be published by hand in the Firebase console.
 - Use the helpers in `dates.ts`, not UTC dates, which are a day behind in India until 5:30 am.
 - Editing a balance by hand must record an `Adjustment`, or history goes wrong. `saveLoan()` does this.

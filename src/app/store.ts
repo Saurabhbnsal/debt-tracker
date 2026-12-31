@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
-import { AppData, Baseline, Loan, Payment, Strategy } from './models';
+import { AppData, Baseline, CheckIn, Loan, Payment, Strategy } from './models';
 import { monthlyRate, simulate, sum } from './finance';
 import { isoDate, isoMonth } from './dates';
 import { dueInfo, trackingStart } from './due';
@@ -69,6 +69,7 @@ export class Store {
   readonly payments = computed(() => this.data().payments);
   readonly adjustments = computed(() => this.data().adjustments);
   readonly baseline = computed(() => this.data().baseline);
+  readonly checkIns = computed(() => this.data().checkIns ?? []);
   readonly strategy = computed(() => this.data().strategy);
   readonly activeLoans = computed(() => this.loans().filter((l) => l.outstanding > 0.5));
   readonly totalOutstanding = computed(() => sum(this.loans().map((l) => l.outstanding)));
@@ -140,6 +141,26 @@ export class Store {
     });
     // Correcting the loan amount or adding a part-paid loan isn't progress.
     if (old && old.principal === input.principal) this.checkMilestone(before);
+  }
+
+  /** Set a loan's balance to the lender's figure. */
+  correctBalance(loanId: string, balance: number, date: string) {
+    const before = this.loans();
+    const loan = before.find((l) => l.id === loanId);
+    if (!loan || !(balance >= 0) || balance === loan.outstanding) return;
+    if (loan.outstanding > 0.5 && balance <= 0.5) this.justClosed.update((x) => [...x, loan]);
+    this.data.update((d) =>
+      refreshBaseline({
+        ...d,
+        loans: d.loans.map((l) => (l.id === loanId ? { ...l, outstanding: balance } : l)),
+        adjustments: [...d.adjustments, { id: newId(), loanId, date, change: balance - loan.outstanding }],
+      }),
+    );
+    this.checkMilestone(before);
+  }
+
+  finishCheckIn(done: CheckIn) {
+    this.patch((d) => ({ checkIns: [...(d.checkIns ?? []).filter((c) => c.month !== done.month), done] }));
   }
 
   /** Mark a month's EMI as already paid without touching the balance, or undo that. */

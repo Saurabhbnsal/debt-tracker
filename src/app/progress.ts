@@ -84,6 +84,17 @@ const LOOKAHEAD = 6;
         }
       </section>
 
+      @if (checkIns().length) {
+        <section class="card">
+          <h2>Monthly check-ins</h2>
+          <ul class="payments">
+            @for (c of checkIns(); track c.month) {
+              <li><div><strong>✓ {{ ymLabel(c.month) }}</strong><span class="muted small">{{ inr(c.extra) }} extra a month</span></div><span>{{ inr(c.outstanding) }} left</span></li>
+            }
+          </ul>
+        </section>
+      }
+
       <section class="card">
         <h2>Month by month</h2>
         <table class="history">
@@ -108,6 +119,7 @@ export class Progress {
   readonly points = computed(() =>
     buildHistory(this.store.loans(), this.store.payments(), this.store.adjustments(), this.store.baseline(), this.now),
   );
+  readonly checkIns = computed(() => [...this.store.checkIns()].sort((a, b) => b.month.localeCompare(a.month)));
   readonly drop = computed(() => totalDrop(this.points()));
   readonly rows = computed(() => [...this.points()].reverse());
   readonly closed = computed(() => closedLoans(this.store.loans(), this.store.payments(), this.store.adjustments()));

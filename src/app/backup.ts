@@ -43,12 +43,21 @@ export function parseBackup(text: string): Partial<AppData> & { loans: Loan[]; p
   const budget = d['monthlyBudget'] ?? null;
   if (budget !== null && !isAmount(budget)) throw new Error('The monthly budget in this backup is damaged.');
 
+  // Optional too; only added when present, so older data stays exactly the same.
+  const checkIns = Array.isArray(d['checkIns'])
+    ? d['checkIns'].filter(
+        (c) => isObj(c) && /^\d{4}-\d{2}$/.test(String(c['month'])) && isText(c['date']) && isAmount(c['outstanding']) && isAmount(c['extra']),
+      )
+    : null;
+  const { checkIns: _, ...rest } = d;
+
   // Plan history is optional; drop it if unusable, and the app rebuilds it.
   const b = d['baseline'];
   const baselineOk =
     isObj(b) && isText(b['month']) && Array.isArray(b['balances']) && b['balances'].every(isAmount) && Array.isArray(b['loanIds']);
   return {
-    ...d,
+    ...rest,
+    ...(checkIns ? { checkIns: checkIns as unknown as AppData['checkIns'] } : {}),
     loans: loans as Loan[],
     payments: payments as Payment[],
     monthlyBudget: budget as number | null,

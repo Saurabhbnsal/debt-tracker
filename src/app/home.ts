@@ -2,17 +2,21 @@ import { Component, computed, inject } from '@angular/core';
 import { Store } from './store';
 import { Ui } from './ui';
 import { DueCard } from './due-card';
+import { CheckInFlow } from './check-in';
+import { checkInDue } from './review';
 import { BalanceChart } from './balance-chart';
 import { durationLabel, inr, monthLabel, simulate } from './finance';
-import { ymLabel } from './dates';
+import { isoMonth, ymLabel } from './dates';
 import { buildHistory, latestGap } from './history';
 import { buildMilestones, repaidPct } from './milestones';
 
 @Component({
   selector: 'app-home',
-  imports: [BalanceChart, DueCard],
+  imports: [BalanceChart, CheckInFlow, DueCard],
   template: `
-    @if (!store.loans().length) {
+    @if (ui.checkingIn()) {
+      <app-check-in />
+    } @else if (!store.loans().length) {
       <section class="card empty">
         <h2>Welcome</h2>
         <p>Add your first loan to see when you'll be debt free.</p>
@@ -37,6 +41,14 @@ import { buildMilestones, repaidPct } from './milestones';
           <div><dt>Interest left</dt><dd>{{ plan().months === null ? '—' : inr(plan().totalInterest) }}</dd></div>
         </dl>
       </section>
+
+      @if (checkInDue()) {
+        <section class="card">
+          <h2>Monthly check-in</h2>
+          <p class="muted small">Match your balances with your lenders, see how last month went and plan this one. About 2 minutes.</p>
+          <button class="primary wide-btn" (click)="ui.startCheckIn()">Start {{ ymLabel(now) }} check-in</button>
+        </section>
+      }
 
       <app-due-card />
 
@@ -71,6 +83,9 @@ export class Home {
   protected readonly durationLabel = durationLabel;
   protected readonly monthLabel = monthLabel;
   protected readonly ymLabel = ymLabel;
+
+  protected readonly now = isoMonth();
+  readonly checkInDue = computed(() => checkInDue(this.store.loans(), this.store.checkIns(), this.now));
 
   readonly plan = computed(() =>
     simulate(

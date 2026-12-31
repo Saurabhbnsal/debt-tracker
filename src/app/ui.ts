@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import { Loan } from './models';
 
 export type Tab = 'home' | 'loans' | 'plan' | 'progress' | 'backup';
@@ -10,13 +10,25 @@ export class Ui {
   /** undefined = no form; null = new loan; Loan = editing that loan */
   readonly editing = signal<Loan | null | undefined>(undefined);
 
+  /** The monthly check-in is open */
+  readonly checkingIn = signal(false);
+  /** Something is half-filled, so the data under it mustn't be swapped */
+  readonly busy = computed(() => this.editing() !== undefined || this.checkingIn());
+
+  startCheckIn() {
+    this.go('home');
+    this.checkingIn.set(true);
+  }
+
   go(tab: Tab) {
     this.editing.set(undefined);
+    this.checkingIn.set(false);
     this.tab.set(tab);
     window.scrollTo(0, 0);
   }
 
   openForm(loan: Loan | null) {
+    this.checkingIn.set(false);
     this.tab.set('loans');
     this.editing.set(loan);
     window.scrollTo(0, 0);
