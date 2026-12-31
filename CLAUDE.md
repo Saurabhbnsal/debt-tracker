@@ -18,7 +18,7 @@ Working and building cleanly. No automated tests yet.
 - **Plan:** monthly budget, snowball plan, pay-more slider, lump-sum comparison, payoff order, comparison with EMIs-only and highest-rate-first
 - **Progress:** actual vs saved plan, totals, April–March yearly summary, closed loans, month-by-month table
 - **Milestones:** 25/50/75/100% repaid with dates and expected months, interest saved by prepayments, a message when one is reached, and the next one on Home
-- **Monthly check-in** (branch `monthly-check-in`, waiting for the owner's OK to merge into `main` and go live): a Home card each month until done; log missed EMIs, match lender balances, review last month, set the extra. Past ones are listed on Progress
+- **Monthly check-in:** a Home card each month until done; log missed EMIs, match lender balances, review last month, set the extra. Past ones are listed on Progress
 - **Backup:** Google sign-in with cloud sync, JSON download/restore
 
 ## Decisions
