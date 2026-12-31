@@ -17,7 +17,7 @@ Working and building cleanly. No automated tests yet.
 - **Loans:** add/edit loans, log EMIs and prepayments, undo payments, closed loans, message when a loan closes
 - **Plan:** monthly budget, snowball plan, pay-more slider, lump-sum comparison, payoff order, comparison with EMIs-only and highest-rate-first
 - **Progress:** actual vs saved plan, totals, April–March yearly summary, closed loans, month-by-month table
-- **Milestones** (branch `milestones`, waiting for the owner's OK to merge into `main` and go live): 25/50/75/100% repaid with dates and expected months, interest saved by prepayments, a message when one is reached, and the next one on Home
+- **Milestones:** 25/50/75/100% repaid with dates and expected months, interest saved by prepayments, a message when one is reached, and the next one on Home
 - **Backup:** Google sign-in with cloud sync, JSON download/restore
 
 ## Decisions
