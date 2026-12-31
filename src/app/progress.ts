@@ -4,7 +4,7 @@ import { inr, sum } from './finance';
 import { addMonths, dayLabel, isoMonth, monthsBetween, ymLabel } from './dates';
 import { Yearly } from './yearly';
 import { MilestoneCard } from './milestone-card';
-import { buildHistory, closedLoans, latestGap, planAt } from './history';
+import { buildHistory, closedLoans, latestGap, planAt, totalDrop } from './history';
 
 const W = 320;
 const LOOKAHEAD = 6;
@@ -32,6 +32,7 @@ const LOOKAHEAD = 6;
 
       <section class="card">
         <h2>Actual balance vs plan</h2>
+        @if (drop(); as d) { <p class="good drop">Down {{ inr(d.amount) }} since {{ ymLabel(d.since) }}</p> }
         <div class="readout" aria-live="polite">
           <strong>{{ shown().label }}</strong>
           @if (shown().actual !== null) { <span>Actual {{ inr(shown().actual!) }}</span> }
@@ -107,6 +108,7 @@ export class Progress {
   readonly points = computed(() =>
     buildHistory(this.store.loans(), this.store.payments(), this.store.adjustments(), this.store.baseline(), this.now),
   );
+  readonly drop = computed(() => totalDrop(this.points()));
   readonly rows = computed(() => [...this.points()].reverse());
   readonly closed = computed(() => closedLoans(this.store.loans(), this.store.payments(), this.store.adjustments()));
 

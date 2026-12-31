@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { Store } from './store';
 import { Ui } from './ui';
 import { DueCard } from './due-card';
+import { BalanceChart } from './balance-chart';
 import { durationLabel, inr, monthLabel, simulate } from './finance';
 import { ymLabel } from './dates';
 import { buildHistory, latestGap } from './history';
@@ -9,7 +10,7 @@ import { buildMilestones, repaidPct } from './milestones';
 
 @Component({
   selector: 'app-home',
-  imports: [DueCard],
+  imports: [BalanceChart, DueCard],
   template: `
     @if (!store.loans().length) {
       <section class="card empty">
@@ -38,6 +39,8 @@ import { buildMilestones, repaidPct } from './milestones';
       </section>
 
       <app-due-card />
+
+      <app-balance-chart />
 
       @if (next(); as n) {
         <button class="card nav-card" (click)="ui.go('plan')">

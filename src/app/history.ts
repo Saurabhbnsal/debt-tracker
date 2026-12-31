@@ -72,6 +72,14 @@ export function closedLoans(loans: Loan[], payments: Payment[], adjustments: Adj
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
 }
 
+/** How far the balance has come down since the first month tracked; null if it hasn't. */
+export function totalDrop(points: HistoryPoint[]) {
+  const first = points[0];
+  const last = points.at(-1);
+  if (!first || !last || first === last || first.balance - last.balance < 1) return null;
+  return { amount: first.balance - last.balance, since: first.month };
+}
+
 /**
  * Actual vs plan at the end of the last finished month, so an EMI due later
  * this month doesn't look like falling behind.

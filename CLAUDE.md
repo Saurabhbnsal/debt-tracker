@@ -13,7 +13,7 @@ Become the owner's overall wealth tracker and money helper. For now the focus is
 
 Working and building cleanly. No automated tests yet.
 
-- **Home:** debt-free date, % repaid, EMIs due this month (tick one, or log all with undo), next loan to close, ahead/behind plan
+- **Home:** debt-free date, % repaid, EMIs due this month (tick one, or log all with undo), month-by-month balance bars (actual, then expected), next loan to close, ahead/behind plan
 - **Loans:** add/edit loans, log EMIs and prepayments, undo payments, closed loans, message when a loan closes
 - **Plan:** monthly budget, snowball plan, pay-more slider, lump-sum comparison, payoff order, comparison with EMIs-only and highest-rate-first
 - **Progress:** actual vs saved plan, totals, April–March yearly summary, closed loans, month-by-month table
@@ -26,6 +26,7 @@ Working and building cleanly. No automated tests yet.
 - Phone-first, dark theme only, rupees with Indian formatting, plain language.
 - A closed loan's EMI stays in the monthly budget and rolls into the next loan.
 - Milestones are worked out from loans and payments, not saved, so undo and old backups just work.
+- The balance shows in two places on purpose: bars on Home for motivation, actual vs plan line on Progress for detail.
 - All data stays on the device unless the user signs in to sync.
 
 ## Ideas (suggested 1 Jan 2027, milestones built; the rest not started)
@@ -54,7 +55,7 @@ Angular 22 standalone components with signals and inline templates. No router in
 - `milestones.ts`, `milestone-card.ts`: milestone and interest-saved maths; their card on Progress
 - `backup.ts`: `parseBackup()` checks both backup files and synced data
 - `sync.ts`, `cloud.ts`, `firebase-config.ts`: sync rules, Firebase access, public web config
-- Screens: `home`, `due-card`, `loans`, `loan-form`, `plan`, `pay-more`, `lump-sum`, `progress`, `yearly`, `sync-card`
+- Screens: `home`, `balance-chart`, `due-card`, `loans`, `loan-form`, `plan`, `pay-more`, `lump-sum`, `progress`, `yearly`, `sync-card`
 
 ## Take care
 
