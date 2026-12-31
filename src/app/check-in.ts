@@ -6,7 +6,8 @@ import { durationLabel, inr, monthLabel, simulate, sum } from './finance';
 import { dayLabel, isoDate, ymLabel } from './dates';
 import { MissingEmi, correctionDate, missingEmis, monthReview } from './review';
 
-const STEPS = ['EMIs', 'Balances', 'Last month', 'This month'];
+const LABELS = { emis: 'EMIs', balances: 'Balances', assets: 'What you own', review: 'Last month', extra: 'This month' };
+type Step = keyof typeof LABELS;
 
 @Component({
   selector: 'app-check-in',
@@ -20,10 +21,10 @@ const STEPS = ['EMIs', 'Balances', 'Last month', 'This month'];
       <div class="steps" aria-hidden="true">
         @for (s of steps; track s; let i = $index) { <i [class.on]="i <= step()"></i> }
       </div>
-      <p class="muted small">Step {{ step() + 1 }} of {{ steps.length }}: {{ steps[step()] }}</p>
+      <p class="muted small">Step {{ step() + 1 }} of {{ steps.length }}: {{ labels[current()] }}</p>
 
-      @switch (step()) {
-        @case (0) {
+      @switch (current()) {
+        @case ('emis') {
           <h3>Any EMIs you haven't logged?</h3>
           @if (missing().length) {
             <ul class="payments">
@@ -48,7 +49,7 @@ const STEPS = ['EMIs', 'Balances', 'Last month', 'This month'];
             <div class="batch"><span class="ok small">✓ {{ d.label }}</span><button class="link" (click)="undo(d.key)">Undo</button></div>
           }
         }
-        @case (1) {
+        @case ('balances') {
           <h3>Do these match your lender?</h3>
           <p class="muted small">Look up the <strong>principal outstanding</strong> in each lender's app and change any that differ.</p>
           <ul class="payments">
@@ -64,7 +65,15 @@ const STEPS = ['EMIs', 'Balances', 'Last month', 'This month'];
             }
           </ul>
         }
-        @case (2) {
+        @case ('assets') {
+          <h3>What are these worth now?</h3>
+          <ul class="payments">
+            @for (a of store.assets(); track a.id) {
+              <li class="stacked"><label>{{ a.name }}<input type="number" inputmode="decimal" min="0" [ngModel]="a.value" (ngModelChange)="worth(a.id, $event)" /></label></li>
+            }
+          </ul>
+        }
+        @case ('review') {
           <h3>How {{ ymLabel(review().month) }} went</h3>
           <dl class="stats two">
             <div><dt>{{ review().reduced < 0 ? 'Debt went up by' : 'Debt reduced by' }}</dt><dd>{{ inr(abs(review().reduced)) }}</dd></div>
@@ -77,7 +86,7 @@ const STEPS = ['EMIs', 'Balances', 'Last month', 'This month'];
           }
           @if (review().milestone; as m) { <p class="good">✓ You reached {{ m }}% repaid</p> }
         }
-        @case (3) {
+        @case ('extra') {
           <h3>How much extra can you pay?</h3>
           <p class="muted small">Each month, on top of your {{ inr(store.totalEmi()) }} EMIs. It goes to {{ target()?.name }}, your smallest loan.</p>
           <label class="budget"><span>₹</span>
@@ -106,10 +115,17 @@ export class CheckInFlow {
   protected readonly dayLabel = dayLabel;
   protected readonly monthLabel = monthLabel;
   protected readonly abs = Math.abs;
-  protected readonly steps = STEPS;
+  protected readonly labels = LABELS;
   private readonly today = isoDate();
   protected readonly now = this.today.slice(0, 7);
   readonly step = signal(0);
+  /** Decided once, so the steps don't shift if a loan closes along the way */
+  protected readonly steps: Step[] = [
+    ...(this.store.activeLoans().length ? (['emis', 'balances'] as const) : []),
+    ...(this.store.assets().length ? (['assets'] as const) : []),
+    ...(this.store.activeLoans().length ? (['review', 'extra'] as const) : []),
+  ];
+  readonly current = computed(() => this.steps[this.step()]);
 
   // ---- 1. EMIs ----
   readonly done = signal<{ key: string; label: string; undo: () => void }[]>([]);
@@ -169,6 +185,13 @@ export class CheckInFlow {
     this.typed.set({});
   }
 
+  // ---- What you own ----
+  private readonly worths = signal<Record<string, number>>({});
+
+  worth(id: string, v: number | null) {
+    if (typeof v === 'number' && v >= 0) this.worths.update((w) => ({ ...w, [id]: v }));
+  }
+
   // ---- 3. Last month ----
   readonly review = computed(() =>
     monthReview(
@@ -199,30 +222,33 @@ export class CheckInFlow {
   });
 
   readonly nextLabel = computed(() => {
-    if (this.step() === 3) return 'Finish';
-    if (this.step() !== 1) return 'Next';
+    if (this.step() === this.steps.length - 1) return 'Finish';
+    if (this.current() !== 'balances') return 'Next';
     const n = this.changes().length;
     return n ? `Update ${n}` : 'They match';
   });
 
   next() {
-    if (this.step() === 1) {
-      this.saveBalances();
-      if (!this.store.activeLoans().length) return this.finish(); // that closed the last loan
+    if (this.current() === 'balances') this.saveBalances();
+    if (this.current() === 'assets') {
+      this.store.confirmAssets(this.worths());
+      this.worths.set({});
     }
-    if (this.step() === 3) return this.finish();
+    const following = this.steps[this.step() + 1];
+    // If the last loan just closed, there's nothing left to review or plan.
+    if (!following || (following !== 'assets' && !this.store.activeLoans().length)) return this.finish();
     this.go(1);
   }
 
   go(by: number) {
     this.step.update((s) => s + by);
-    if (this.step() === 3) this.extra.set(Math.round(this.store.extraPayment()));
+    if (this.current() === 'extra') this.extra.set(Math.round(this.store.extraPayment()));
     window.scrollTo(0, 0);
   }
 
   private finish() {
     // Leave the budget alone unless the amount was really changed.
-    if (this.step() === 3 && this.extraValue() !== Math.round(this.store.extraPayment())) {
+    if (this.current() === 'extra' && this.extraValue() !== Math.round(this.store.extraPayment())) {
       this.store.setBudget(this.store.totalEmi() + this.extraValue());
     }
     this.store.finishCheckIn({

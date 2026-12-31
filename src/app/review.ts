@@ -1,4 +1,4 @@
-import type { Adjustment, Baseline, CheckIn, Loan, Payment } from './models';
+import type { Adjustment, Asset, Baseline, CheckIn, Loan, Payment } from './models';
 import { addMonths, dueDateIn, isoDate } from './dates';
 import { dueInfo } from './due';
 import { monthlyRate, sum } from './finance';
@@ -49,10 +49,10 @@ export function missingEmis(loans: Loan[], payments: Payment[], today = isoDate(
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** A check-in is due once a month, from the month after the first loan was added. */
-export const checkInDue = (loans: Loan[], checkIns: CheckIn[], now: string) =>
-  loans.some((l) => l.outstanding > 0.5) &&
-  loans.some((l) => (l.addedOn ?? now) < now) &&
+/** A check-in is due once a month, from the month after the first loan or asset was added. */
+export const checkInDue = (loans: Loan[], checkIns: CheckIn[], now: string, assets: Asset[] = []) =>
+  ((loans.some((l) => l.outstanding > 0.5) && loans.some((l) => (l.addedOn ?? now) < now)) ||
+    assets.some((a) => a.updatedOn.slice(0, 7) < now)) &&
   !checkIns.some((c) => c.month === now);
 
 /**

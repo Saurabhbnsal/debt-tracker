@@ -45,7 +45,7 @@ import { buildMilestones, repaidPct } from './milestones';
       @if (checkInDue()) {
         <section class="card">
           <h2>Monthly check-in</h2>
-          <p class="muted small">Match your balances with your lenders, see how last month went and plan this one. About 2 minutes.</p>
+          <p class="muted small">{{ store.activeLoans().length ? 'Match your balances with your lenders, see how last month went and plan this one. About 2 minutes.' : 'Update the value of what you own.' }}</p>
           <button class="primary wide-btn" (click)="ui.startCheckIn()">Start {{ ymLabel(now) }} check-in</button>
         </section>
       }
@@ -60,6 +60,19 @@ import { buildMilestones, repaidPct } from './milestones';
           <span class="chev" aria-hidden="true">›</span>
         </button>
       }
+      <button class="card nav-card" (click)="ui.go('wealth')">
+        <span>
+          <span class="muted small">Net worth</span>
+          @if (store.assets().length) {
+            <strong>{{ inr(store.netWorth()) }}</strong>
+            <span class="muted small">{{ inr(store.totalAssets()) }} owned</span>
+          } @else {
+            <strong>Add what you own</strong>
+            <span class="muted small">Savings, PF, funds, gold or property</span>
+          }
+        </span>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
       <button class="card nav-card" (click)="ui.go('progress')">
         <span>
           <span class="muted small">Against your plan</span>
@@ -85,7 +98,7 @@ export class Home {
   protected readonly ymLabel = ymLabel;
 
   protected readonly now = isoMonth();
-  readonly checkInDue = computed(() => checkInDue(this.store.loans(), this.store.checkIns(), this.now));
+  readonly checkInDue = computed(() => checkInDue(this.store.loans(), this.store.checkIns(), this.now, this.store.assets()));
 
   readonly plan = computed(() =>
     simulate(

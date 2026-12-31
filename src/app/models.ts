@@ -68,6 +68,59 @@ export interface CheckIn {
   extra: number;
 }
 
+export type AssetKind = 'equity' | 'debt' | 'gold' | 'cash' | 'property' | 'other';
+
+/** Something you own. */
+export interface Asset {
+  id: string;
+  name: string;
+  kind: AssetKind;
+  value: number;
+  /** Amount put in, to show gain or loss; null = not entered */
+  invested: number | null;
+  /** Regular monthly saving into it */
+  monthly: number;
+  /** Counts towards the retirement estimate */
+  retire: boolean;
+  /** 'YYYY-MM-DD' the value was last entered or confirmed */
+  updatedOn: string;
+}
+
+/** Total of all assets, as last known in a month. */
+export interface WealthPoint {
+  month: string;
+  assets: number;
+}
+
+/** Total owed at the end of a month. */
+export interface HistoryLoanTotals {
+  month: string;
+  balance: number;
+}
+
+/** What the user entered for the wealth estimates; anything missing uses DEFAULTS in wealth-maths.ts. */
+export interface WealthPlan {
+  returnPct?: number;
+  laterReturnPct?: number;
+  inflationPct?: number;
+  birthYear?: number;
+  retireAge?: number;
+  liveTo?: number;
+  /** Monthly spending in retirement, in today's money */
+  spend?: number;
+  /** Where a closed loan's EMI goes while other loans remain */
+  freed?: 'loans' | 'split' | 'invest';
+  /** Invested each month once debt free; null = the full monthly debt budget */
+  investMonthly?: number | null;
+  years?: number;
+}
+
+export interface Wealth {
+  assets: Asset[];
+  history: WealthPoint[];
+  plan: WealthPlan;
+}
+
 export interface AppData {
   version: 1;
   loans: Loan[];
@@ -79,4 +132,6 @@ export interface AppData {
   baseline: Baseline | null;
   /** Missing until the first check-in. Don't add a default: it would make every synced device look changed. */
   checkIns?: CheckIn[];
+  /** Missing until first used, for the same reason. */
+  wealth?: Wealth;
 }

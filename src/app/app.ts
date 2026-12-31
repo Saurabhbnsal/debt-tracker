@@ -7,6 +7,7 @@ import { SyncCard } from './sync-card';
 import { Loans } from './loans';
 import { Plan } from './plan';
 import { Progress } from './progress';
+import { Wealth } from './wealth';
 import { parseBackup } from './backup';
 import { isoDate } from './dates';
 import { inr } from './finance';
@@ -14,7 +15,7 @@ import { MILESTONES } from './milestones';
 
 @Component({
   selector: 'app-root',
-  imports: [Home, Loans, Plan, Progress, SyncCard],
+  imports: [Home, Loans, Plan, Progress, SyncCard, Wealth],
   templateUrl: './app.html',
 })
 export class App {
@@ -22,7 +23,7 @@ export class App {
   protected readonly inr = inr;
   protected readonly ui = inject(Ui);
   protected readonly sync = inject(Sync);
-  protected readonly titles = { home: 'Debt Tracker', loans: 'Loans', plan: 'Plan', progress: 'Progress', backup: 'Backup' };
+  protected readonly titles = { home: 'Debt Tracker', loans: 'Loans', plan: 'Plan', progress: 'Progress', wealth: 'Wealth', backup: 'Backup' };
   protected readonly confetti = Array.from({ length: 24 }, (_, i) => i);
   readonly message = signal('');
 
@@ -54,8 +55,10 @@ export class App {
       // Check the file fully before touching current data.
       const backup = parseBackup(await file.text());
       const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-      const now = `${count(this.store.loans().length, 'loan')} and ${count(this.store.payments().length, 'payment')}`;
-      const next = `${count(backup.loans.length, 'loan')} and ${count(backup.payments.length, 'payment')}`;
+      const summary = (loans: number, payments: number, assets: number) =>
+        [count(loans, 'loan'), count(payments, 'payment'), ...(assets ? [count(assets, 'asset')] : [])].join(', ');
+      const now = summary(this.store.loans().length, this.store.payments().length, this.store.assets().length);
+      const next = summary(backup.loans.length, backup.payments.length, backup.wealth?.assets.length ?? 0);
       if (confirm(`Replace your current data (${now}) with this backup (${next})?`)) {
         this.store.restore(backup);
         this.message.set('Backup restored.');

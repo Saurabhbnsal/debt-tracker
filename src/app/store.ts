@@ -1,10 +1,11 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
-import { AppData, Baseline, CheckIn, Loan, Payment, Strategy } from './models';
+import { AppData, Asset, Baseline, CheckIn, Loan, Payment, Strategy, Wealth, WealthPlan } from './models';
 import { monthlyRate, simulate, sum } from './finance';
 import { isoDate, isoMonth } from './dates';
 import { dueInfo, trackingStart } from './due';
 import { parseBackup } from './backup';
 import { crossed } from './milestones';
+import { DEFAULTS } from './wealth-maths';
 
 const KEY = 'debt-tracker:v1';
 
@@ -56,6 +57,16 @@ function load(): AppData {
   }
 }
 
+const noWealth = (): Wealth => ({ assets: [], history: [], plan: {} });
+
+/** Save assets and note this month's total for the net worth chart. */
+const withAssets = (d: AppData, assets: Asset[]): AppData => {
+  const w = d.wealth ?? noWealth();
+  const month = isoMonth();
+  const point = { month, assets: sum(assets.map((a) => a.value)) };
+  return { ...d, wealth: { ...w, assets, history: [...w.history.filter((p) => p.month !== month), point] } };
+};
+
 export const newId = () => crypto.randomUUID();
 
 @Injectable({ providedIn: 'root' })
@@ -70,6 +81,18 @@ export class Store {
   readonly adjustments = computed(() => this.data().adjustments);
   readonly baseline = computed(() => this.data().baseline);
   readonly checkIns = computed(() => this.data().checkIns ?? []);
+  readonly assets = computed(() => this.data().wealth?.assets ?? []);
+  readonly assetHistory = computed(() => this.data().wealth?.history ?? []);
+  readonly wealthPlan = computed<WealthPlan>(() => this.data().wealth?.plan ?? {});
+  /** The user's estimates, with starting guesses for any not entered. */
+  readonly wealthSettings = computed(() => ({ ...DEFAULTS, ...this.wealthPlan() }));
+  readonly totalAssets = computed(() => sum(this.assets().map((a) => a.value)));
+  readonly netWorth = computed(() => this.totalAssets() - this.totalOutstanding());
+  readonly simLoans = computed(() =>
+    this.activeLoans().map((l) => ({ id: l.id, balance: l.outstanding, annualRate: l.annualRate, emi: l.emi })),
+  );
+  /** Nothing entered yet on this device */
+  readonly isEmpty = computed(() => !this.loans().length && !this.assets().length);
   readonly strategy = computed(() => this.data().strategy);
   readonly activeLoans = computed(() => this.loans().filter((l) => l.outstanding > 0.5));
   readonly totalOutstanding = computed(() => sum(this.loans().map((l) => l.outstanding)));
@@ -141,6 +164,29 @@ export class Store {
     });
     // Correcting the loan amount or adding a part-paid loan isn't progress.
     if (old && old.principal === input.principal) this.checkMilestone(before);
+  }
+
+  saveAsset(asset: Asset) {
+    const list = this.assets();
+    const known = list.some((a) => a.id === asset.id);
+    this.data.update((d) => withAssets(d, known ? list.map((a) => (a.id === asset.id ? asset : a)) : [...list, asset]));
+  }
+
+  deleteAsset(id: string) {
+    this.data.update((d) => withAssets(d, this.assets().filter((a) => a.id !== id)));
+  }
+
+  /** Confirm today's value of every asset, changing the ones given. */
+  confirmAssets(values: Record<string, number>) {
+    const updatedOn = isoDate();
+    this.data.update((d) => withAssets(d, this.assets().map((a) => ({ ...a, value: values[a.id] ?? a.value, updatedOn }))));
+  }
+
+  setWealthPlan(change: WealthPlan) {
+    this.patch((d) => {
+      const w = d.wealth ?? noWealth();
+      return { wealth: { ...w, plan: { ...w.plan, ...change } } };
+    });
   }
 
   /** Set a loan's balance to the lender's figure. */

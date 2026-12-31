@@ -183,3 +183,12 @@ export function durationLabel(months: number | null): string {
 
 const inrFmt = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 export const inr = (n: number) => inrFmt.format(Math.round(n));
+
+/** Rounded for long-range estimates: "₹1.57 crore", "₹77.9 lakh". */
+export function inrShort(n: number): string {
+  const v = Math.abs(n);
+  const sign = n < 0 ? '-' : '';
+  if (v >= 99.95e5) return `${sign}₹${(v / 1e7).toFixed(2)} crore`;
+  if (v >= 1e5) return `${sign}₹${(v / 1e5).toFixed(1)} lakh`;
+  return inr(Math.round(n / 100) * 100);
+}

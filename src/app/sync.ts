@@ -44,9 +44,13 @@ function readLocal(key: string): string | null {
   }
 }
 
-function describe(d: { loans: unknown[]; payments: unknown[] }): string {
+/** More than a single entry, so losing it would hurt */
+const hasSomething = (d: { loans: unknown[]; wealth?: { assets: unknown[] } }) => d.loans.length + (d.wealth?.assets.length ?? 0) > 1;
+
+function describe(d: { loans: unknown[]; payments: unknown[]; wealth?: { assets: unknown[] } }): string {
   const n = (x: unknown[], word: string) => `${x.length} ${word}${x.length === 1 ? '' : 's'}`;
-  return `${n(d.loans, 'loan')}, ${n(d.payments, 'payment')}`;
+  const own = d.wealth?.assets.length ? `, ${n(d.wealth.assets, 'asset')}` : '';
+  return `${n(d.loans, 'loan')}, ${n(d.payments, 'payment')}${own}`;
 }
 
 /**
@@ -189,11 +193,11 @@ export class Sync {
       } else if (known && copy.rev === known.rev) {
         if (!changed()) this.status.set('saved');
         // An emptied device must never silently erase the online copy.
-        else if (!this.store.loans().length && parseBackup(copy.json).loans.length > 1) this.ask(copy);
+        else if (this.store.isEmpty() && hasSomething(parseBackup(copy.json))) this.ask(copy);
         else await this.push(user.uid, copy.rev);
       } else if (this.ui.busy()) {
         return; // don't swap data under an open form; runs again when it closes
-      } else if (known ? !changed() : !this.store.loans().length) {
+      } else if (known ? !changed() : this.store.isEmpty()) {
         this.take(user.uid, copy);
       } else if (this.same(copy)) {
         this.mark(user.uid, copy.rev);
@@ -239,7 +243,7 @@ export class Sync {
     const online = parseBackup(copy.json);
     this.conflict.set({
       copy,
-      here: describe({ loans: this.store.loans(), payments: this.store.payments() }),
+      here: describe({ loans: this.store.loans(), payments: this.store.payments(), wealth: { assets: this.store.assets() } }),
       online: describe(online),
     });
   }
