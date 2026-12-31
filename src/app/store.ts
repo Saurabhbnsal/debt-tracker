@@ -4,6 +4,7 @@ import { monthlyRate, simulate, sum } from './finance';
 import { isoDate, isoMonth } from './dates';
 import { dueInfo, trackingStart } from './due';
 import { parseBackup } from './backup';
+import { crossed } from './milestones';
 
 const KEY = 'debt-tracker:v1';
 
@@ -79,6 +80,8 @@ export class Store {
   readonly monthlyBudget = computed(() => this.data().monthlyBudget ?? this.totalEmi() + this.freedEmi());
   /** Loans that were just closed, for the congratulations message. */
   readonly justClosed = signal<Loan[]>([]);
+  /** Milestone (% repaid) just reached, for the congratulations message. */
+  readonly justReached = signal<number | null>(null);
   /** Payments added by the last "Log all", while all of them still exist. */
   private readonly batch = signal<string[]>([]);
   readonly lastBatch = computed(() => {
@@ -105,8 +108,16 @@ export class Store {
     this.data.update((d) => ({ ...d, ...fn(d) }));
   }
 
+  /** Call after a balance goes down. */
+  private checkMilestone(before: Loan[]) {
+    const pct = crossed(before, this.loans());
+    if (pct !== null) this.justReached.set(pct);
+  }
+
   saveLoan(input: Loan) {
-    const was = this.loans().find((l) => l.id === input.id)?.outstanding ?? 0;
+    const before = this.loans();
+    const old = before.find((l) => l.id === input.id);
+    const was = old?.outstanding ?? 0;
     if (was > 0.5 && input.outstanding <= 0.5) this.justClosed.update((x) => [...x, input]);
     this.data.update((d) => {
       const old = d.loans.find((l) => l.id === input.id);
@@ -127,6 +138,8 @@ export class Store {
           : d.adjustments,
       });
     });
+    // Correcting the loan amount or adding a part-paid loan isn't progress.
+    if (old && old.principal === input.principal) this.checkMilestone(before);
   }
 
   /** Mark a month's EMI as already paid without touching the balance, or undo that. */
@@ -161,7 +174,8 @@ export class Store {
 
   /** Record a payment and reduce the loan's outstanding by its principal portion. */
   logPayment(loanId: string, date: string, amount: number, kind: Payment['kind']) {
-    const loan = this.loans().find((l) => l.id === loanId);
+    const before = this.loans();
+    const loan = before.find((l) => l.id === loanId);
     if (!loan || amount <= 0) return;
     const interest = kind === 'emi' ? Math.min(amount, loan.outstanding * monthlyRate(loan.annualRate)) : 0;
     const principal = Math.min(loan.outstanding, amount - interest);
@@ -171,6 +185,7 @@ export class Store {
       payments: [...d.payments, payment],
       loans: d.loans.map((l) => (l.id === loanId ? { ...l, outstanding: Math.max(0, l.outstanding - principal) } : l)),
     }));
+    this.checkMilestone(before);
   }
 
   /** Log one EMI for several loans, so they can be undone together. */

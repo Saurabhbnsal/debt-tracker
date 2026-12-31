@@ -5,6 +5,7 @@ import { DueCard } from './due-card';
 import { durationLabel, inr, monthLabel, simulate } from './finance';
 import { ymLabel } from './dates';
 import { buildHistory, latestGap } from './history';
+import { buildMilestones, repaidPct } from './milestones';
 
 @Component({
   selector: 'app-home',
@@ -28,6 +29,7 @@ import { buildHistory, latestGap } from './history';
         }
         <div class="progress"><div [style.width.%]="repaidPct()"></div></div>
         <div class="axis"><span>{{ repaidPct() }}% repaid</span><span>{{ inr(store.totalPrincipal()) }} borrowed</span></div>
+        @if (milestone(); as m) { <p class="hint next-mark">{{ inr(m.toGo) }} more to reach {{ m.pct }}% repaid</p> }
         <dl class="stats three">
           <div><dt>Outstanding</dt><dd>{{ inr(store.totalOutstanding()) }}</dd></div>
           <div><dt>Monthly EMIs</dt><dd>{{ inr(store.totalEmi()) }}</dd></div>
@@ -74,10 +76,13 @@ export class Home {
       'snowball',
     ),
   );
-  readonly repaidPct = computed(() => {
-    const p = this.store.totalPrincipal();
-    return p > 0 ? Math.round(Math.min(100, Math.max(0, (1 - this.store.totalOutstanding() / p) * 100))) : 0;
-  });
+  readonly repaidPct = computed(() => repaidPct(this.store.loans()));
+  /** The next one to reach; the last stretch to debt free is already the headline. */
+  readonly milestone = computed(() =>
+    buildMilestones(this.store.loans(), this.store.payments(), this.store.adjustments(), this.store.effectiveBudget()).find(
+      (m) => !m.reached && m.pct < 100,
+    ),
+  );
   readonly next = computed(() => {
     const close = this.plan().closeMonth;
     return this.store

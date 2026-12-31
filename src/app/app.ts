@@ -10,6 +10,7 @@ import { Progress } from './progress';
 import { parseBackup } from './backup';
 import { isoDate } from './dates';
 import { inr } from './finance';
+import { MILESTONES } from './milestones';
 
 @Component({
   selector: 'app-root',
@@ -28,6 +29,13 @@ export class App {
   /** Where the closed loans' EMIs go next in the snowball. */
   readonly nextTarget = computed(() => [...this.store.activeLoans()].sort((a, b) => a.outstanding - b.outstanding)[0]);
   readonly closedNames = computed(() => this.store.justClosed().map((l) => l.name).join(' and '));
+
+  readonly nextMark = computed(() => MILESTONES.find((p) => p > (this.store.justReached() ?? 100)));
+
+  closeParty() {
+    this.store.justClosed.set([]);
+    this.store.justReached.set(null);
+  }
 
   exportData() {
     const blob = new Blob([this.store.exportJson()], { type: 'application/json' });

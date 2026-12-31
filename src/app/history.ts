@@ -14,7 +14,7 @@ export interface HistoryPoint {
 const CLOSED = 0.5;
 
 /** The month a loan enters the history. */
-function firstMonth(loan: Loan, payments: Payment[], now: string): string {
+export function firstMonth(loan: Loan, payments: Payment[], now: string): string {
   const months = payments.filter((p) => p.loanId === loan.id).map((p) => p.date.slice(0, 7));
   return [loan.addedOn ?? now, ...months].reduce((a, b) => (b < a ? b : a));
 }

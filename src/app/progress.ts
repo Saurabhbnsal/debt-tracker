@@ -3,6 +3,7 @@ import { Store } from './store';
 import { inr, sum } from './finance';
 import { addMonths, dayLabel, isoMonth, monthsBetween, ymLabel } from './dates';
 import { Yearly } from './yearly';
+import { MilestoneCard } from './milestone-card';
 import { buildHistory, closedLoans, latestGap, planAt } from './history';
 
 const W = 320;
@@ -10,7 +11,7 @@ const LOOKAHEAD = 6;
 
 @Component({
   selector: 'app-progress',
-  imports: [Yearly],
+  imports: [MilestoneCard, Yearly],
   template: `
     @if (!store.loans().length) {
       <div class="card empty"><p>Add a loan to start tracking your progress.</p></div>
@@ -26,6 +27,8 @@ const LOOKAHEAD = 6;
           <span class="muted small">Log your EMIs and this will show if you're ahead or behind.</span>
         }
       </section>
+
+      <app-milestone-card />
 
       <section class="card">
         <h2>Actual balance vs plan</h2>

@@ -214,6 +214,7 @@ input, select {
 .headline {
   .date { display: block; font-size: 2.2rem; line-height: 1.15; letter-spacing: -0.02em; color: var(--accent); }
   .progress { margin-top: 14px; }
+  .next-mark { margin: 6px 0 0; }
 }
 .stats.three { grid-template-columns: repeat(3, 1fr); }
 .nav-card {
@@ -250,7 +251,7 @@ tfoot td { font-weight: 700; }
 
 /* ---------- Loan closed message ---------- */
 .overlay { position: fixed; inset: 0; z-index: 10; background: rgba(0, 0, 0, 0.75); display: grid; place-items: center; padding: 24px; overflow: hidden; }
-.party { position: relative; text-align: center; max-width: 340px; background: var(--raised); h2 { font-size: 1.4rem; } .primary { width: 100%; } }
+.party { position: relative; text-align: center; max-width: 340px; background: var(--raised); h2 { font-size: 1.4rem; } .good { margin-bottom: 16px; } .primary { width: 100%; } }
 .confetti i { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; background: var(--accent); animation: fall 2.6s ease-in both; &:nth-child(3n) { background: var(--warn); } &:nth-child(3n + 1) { background: var(--good); } }
 @keyframes fall { to { transform: translateY(105vh) rotate(540deg); } }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }

@@ -44,17 +44,23 @@
   </button>
 </nav>
 
-@if (store.justClosed().length) {
-  <div class="overlay" (click)="store.justClosed.set([])">
+@if (store.justClosed().length || store.justReached()) {
+  <div class="overlay" (click)="closeParty()">
     <div class="confetti" aria-hidden="true">@for (i of confetti; track i) { <i [style.left.%]="(i * 37) % 100" [style.animation-delay.ms]="(i * 90) % 700"></i> }</div>
     <div class="card party" role="dialog" aria-modal="true" aria-labelledby="party-title" (click)="$event.stopPropagation()">
-      <h2 id="party-title">{{ closedNames() }} closed!</h2>
-      @if (nextTarget(); as n) {
-        <p>Well done. Its EMI can now go towards {{ n.name }}.</p>
+      @if (store.justClosed().length) {
+        <h2 id="party-title">{{ closedNames() }} closed!</h2>
+        @if (nextTarget(); as n) {
+          <p>Well done. Its EMI can now go towards {{ n.name }}.</p>
+        } @else {
+          <p>That was your last loan. You're debt free!</p>
+        }
+        @if (nextTarget() && store.justReached()) { <p class="good">You've also repaid {{ store.justReached() }}% of everything you borrowed.</p> }
       } @else {
-        <p>That was your last loan. You're debt free!</p>
+        <h2 id="party-title">{{ store.justReached() }}% repaid!</h2>
+        <p>{{ inr(store.totalPrincipal() - store.totalOutstanding()) }} of your debt is gone. {{ nextMark() === 100 ? 'Next stop: debt free.' : 'Next stop: ' + nextMark() + '%.' }}</p>
       }
-      <button class="primary" (click)="store.justClosed.set([])">Done</button>
+      <button class="primary" (click)="closeParty()">Done</button>
     </div>
   </div>
 }
