@@ -19,7 +19,7 @@ Working and building cleanly. No automated tests yet.
 - **Progress:** actual vs saved plan, totals, April–March yearly summary, closed loans, month-by-month table
 - **Milestones:** 25/50/75/100% repaid with dates and expected months, interest saved by prepayments, a message when one is reached, and the next one on Home
 - **Monthly check-in:** a Home card each month until done; log missed EMIs, match lender balances, review last month, set the extra. Past ones are listed on Progress
-- **Wealth tab** (branch `wealth`, waiting for the owner's OK to merge into `main` and go live). Values are typed in by hand; there is no bank linking.
+- **Wealth tab.** Values are typed in by hand; there is no bank linking.
   - Net worth: assets minus loans, with a monthly chart. The check-in has a step to update asset values
   - Investments: value, gain, monthly amount, split by type
   - After debt: what the EMIs could grow to, with a choice of where a closed loan's EMI goes
@@ -70,7 +70,7 @@ Angular 22 standalone components with signals and inline templates. No router in
 - `due.ts`, `dates.ts`: which EMI is due; local-date helpers
 - `history.ts`: rebuilds past balances by rewinding payments and adjustments
 - `milestones.ts`, `milestone-card.ts`: milestone and interest-saved maths; their card on Progress
-- `review.ts`, `check-in.ts`: check-in rules; its four-step screen
+- `review.ts`, `check-in.ts`: check-in rules; its step-by-step screen
 - `wealth-maths.ts`: net worth history, EMI-to-investment projection, retirement maths, starting guesses
 - `wealth.ts` (tab and net worth), `asset-form.ts`, `investments.ts`, `after-debt.ts`, `retirement.ts`: Wealth screens
 - `backup.ts`: `parseBackup()` checks both backup files and synced data
